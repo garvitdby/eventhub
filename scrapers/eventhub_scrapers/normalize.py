@@ -118,7 +118,9 @@ def normalize(ev: dict, page: Page, now: int) -> dict | None:
     starts_at, has_time = start
     end = parse_start(ev.get("endDate"))
     ends_at = end[0] if end and end[0] >= starts_at else None
-    if (ends_at or starts_at + 6 * 3600) < now:
+    # Date-only events last until the end of their final day (same rule as sql.archive_past).
+    over = (ends_at or starts_at + 6 * 3600) if has_time else (ends_at or starts_at) + 86400
+    if over < now:
         return None
     mode = str(ev.get("eventAttendanceMode", ""))
     loc = _first(ev.get("location")) or {}

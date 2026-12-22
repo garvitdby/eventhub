@@ -127,3 +127,36 @@ def test_upsert_sql_runs_on_real_schema():
     db.execute("UPDATE events SET status = 'active'")
     db.executescript(sql.archive_past(row["starts_at"] + 10 ** 6))
     assert db.execute("SELECT status FROM events").fetchone() == ("archived",)
+
+
+def _schema_db():
+    db = sqlite3.connect(":memory:")
+    for f in sorted(MIGRATIONS.glob("*.sql")):
+        db.executescript(f.read_text().replace("--> statement-breakpoint", ""))
+    return db
+
+
+def test_date_only_event_lasts_its_whole_day():
+    midnight = 1797877800  # 2026-12-22 00:00 IST
+    ev = {**LUMA_EVENT, "startDate": "2026-12-22", "endDate": None}
+    same_day_end = {**ev, "endDate": "2026-12-22"}
+    for e in (ev, same_day_end):
+        evening, next_day = midnight + 20 * 3600, midnight + 86401
+        row = normalize(e, BLR_LUMA, evening)
+        assert row is not None and normalize(e, BLR_LUMA, next_day) is None
+        db = _schema_db()
+        db.executescript(sql.upsert(row))
+        db.executescript(sql.archive_past(evening))
+        assert db.execute("SELECT status FROM events").fetchone() == ("active",)
+        db.executescript(sql.archive_past(next_day))
+        assert db.execute("SELECT status FROM events").fetchone() == ("archived",)
+
+
+def test_rescrape_keeps_locked_edits():
+    db = _schema_db()
+    row = normalize(LUMA_EVENT, BLR_LUMA, NOW)
+    db.executescript(sql.upsert(row))
+    db.execute("UPDATE events SET venue = 'Fixed Venue', locked = 1")
+    db.executescript(sql.upsert({**row, "venue": "Wrong"}))
+    db.executescript(sql.upsert({**row, "id": "other", "venue": "Wrong"}))
+    assert db.execute("SELECT venue FROM events").fetchall() == [("Fixed Venue",)]

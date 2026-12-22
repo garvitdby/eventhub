@@ -10,3 +10,5 @@ __pycache__/
 .idea/
 .vscode/
 NOTES.private.md
+.dev.vars
+.dev.vars.*

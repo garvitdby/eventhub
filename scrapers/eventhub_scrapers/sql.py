@@ -3,7 +3,7 @@
 COLUMNS = ["id", "source", "source_url", "title", "description", "starts_at", "ends_at", "has_time",
            "city", "locality", "venue", "lat", "lng", "price_min", "is_free", "category", "tags",
            "image_url", "dedupe_key", "status", "updated_at"]
-# Re-scrapes refresh facts but never resurrect an event a moderator hid.
+# Re-scrapes refresh facts but never resurrect an event a moderator hid, or touch a locked (hand-edited) one.
 UPDATABLE = [c for c in COLUMNS if c not in ("id", "status")]
 
 
@@ -23,9 +23,11 @@ def upsert(row: dict) -> str:
     vals = ", ".join(literal(row[c]) for c in COLUMNS)
     sets = ", ".join(f"{c} = excluded.{c}" for c in UPDATABLE)
     # No conflict target: covers both the primary key and the unique dedupe_key index.
-    return f"INSERT INTO events ({cols}) VALUES ({vals}) ON CONFLICT DO UPDATE SET {sets};"
+    return f"INSERT INTO events ({cols}) VALUES ({vals}) ON CONFLICT DO UPDATE SET {sets} WHERE events.locked = 0;"
 
 
 def archive_past(now: int) -> str:
+    # Date-only events are stored as midnight IST and last until the end of their final day.
     return (f"UPDATE events SET status = 'archived', updated_at = {now} "
-            f"WHERE status = 'active' AND COALESCE(ends_at, starts_at + 21600) < {now};")
+            f"WHERE status = 'active' AND CASE WHEN has_time THEN COALESCE(ends_at, starts_at + 21600) "
+            f"ELSE COALESCE(ends_at, starts_at) + 86400 END < {now};")
