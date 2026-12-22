@@ -14,18 +14,17 @@ class Page:
 # Original organizer platforms win over aggregators.
 SOURCE_PRIORITY = {"luma": 0, "meetup": 1, "eventbrite": 2, "allevents": 3}
 
+# Eventbrite is off: it answers HTTP 405 to GitHub Actions (datacenter IPs). We respect the block
+# rather than route around it. Its parser path still works if it is re-enabled.
 PAGES: list[Page] = [
     # Bengaluru
     Page("luma", "bengaluru", None, "https://luma.com/bengaluru"),
     Page("meetup", "bengaluru", None, "https://www.meetup.com/find/?location=in--Bangalore&source=EVENTS"),
-    Page("eventbrite", "bengaluru", None, "https://www.eventbrite.com/d/india--bangalore/events/"),
-    Page("eventbrite", "bengaluru", None, "https://www.eventbrite.com/d/india--bangalore/events/?page=2"),
     Page("allevents", "bengaluru", None, "https://allevents.in/bangalore/all"),
     Page("allevents", "bengaluru", None, "https://allevents.in/bangalore/all?page=2"),
     # Delhi NCR
     Page("luma", "delhi-ncr", None, "https://luma.com/new-delhi"),
     Page("meetup", "delhi-ncr", None, "https://www.meetup.com/find/?location=in--New%20Delhi&source=EVENTS"),
-    Page("eventbrite", "delhi-ncr", None, "https://www.eventbrite.com/d/india--new-delhi/events/"),
     Page("allevents", "delhi-ncr", "Delhi", "https://allevents.in/new%20delhi/all"),
     Page("allevents", "delhi-ncr", "Gurugram", "https://allevents.in/gurgaon/all"),
     Page("allevents", "delhi-ncr", "Noida", "https://allevents.in/noida/all"),
