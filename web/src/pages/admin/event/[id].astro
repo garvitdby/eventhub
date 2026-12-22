@@ -1,0 +1,57 @@
+---
+import Base from '../../../layouts/Base.astro';
+import EventForm from '../../../components/EventForm.astro';
+import { anyEvent, saveEdit, setHidden } from '../../../lib/moderation';
+import { eventPath, sourceName } from '../../../lib/site';
+import { readFields, toFields, validate, type Errors } from '../../../lib/submission';
+
+if (!Astro.locals.admin) return new Response(null, { status: 404 });
+const id = Astro.params.id ?? '';
+let ev = await anyEvent(id);
+if (!ev) return new Response(null, { status: 404 });
+
+let values = toFields(ev);
+let errors: Errors = {};
+let result: Awaited<ReturnType<typeof saveEdit>> | undefined;
+if (Astro.request.method === 'POST') {
+	const form = await Astro.request.formData();
+	const action = form.get('action');
+	if (action === 'hide' || action === 'unhide') {
+		await setHidden(ev, action === 'hide');
+		result = { ok: action === 'hide' ? 'Event hidden.' : 'Event is visible again.' };
+	} else {
+		values = readFields((k) => form.get(k));
+		if (ev.source !== 'community') values.link = ev.sourceUrl;
+		errors = validate(values);
+		result = Object.keys(errors).length ? { error: 'Not saved. Fix the marked fields.' } : await saveEdit(ev, values);
+	}
+	ev = (await anyEvent(id))!;
+	if ('ok' in result) values = toFields(ev);
+}
+---
+
+<Base title="Edit event | EventHub" description="Edit event" noindex>
+	<div class="page-head">
+		<h1>Edit event</h1>
+		<p>
+			<a href="/admin">Back to queue</a> · {ev.status === 'hidden' ? 'Hidden' : <a href={eventPath(ev)}>Event page</a>} ·{' '}
+			<a href={ev.sourceUrl} target="_blank" rel="noopener noreferrer nofollow">Original on {sourceName(ev)}</a>
+		</p>
+		<p>{ev.locked ? 'Edited by hand: scrapers leave it alone.' : 'Saving stops scrapers from updating this event.'}</p>
+	</div>
+	{
+		result && (
+			<p class:list={['notice', { error: 'error' in result }]} role="status">
+				{'error' in result ? result.error : result.ok}
+				{'existing' in result && result.existing && <> <a href={`/admin/event/${result.existing.id}`}>{result.existing.title}</a></>}
+			</p>
+		)
+	}
+	<form method="post" class="form">
+		<EventForm values={values} errors={errors} linkLocked={ev.source !== 'community'} />
+		<button class="button primary" name="action" value="save">Save changes</button>
+	</form>
+	<form method="post" class="form">
+		<button class="button" name="action" value={ev.status === 'hidden' ? 'unhide' : 'hide'}>{ev.status === 'hidden' ? 'Show event again' : 'Hide event'}</button>
+	</form>
+</Base>

@@ -38,12 +38,13 @@ const beacon = (env as { CF_BEACON_TOKEN?: string }).CF_BEACON_TOKEN;
 	<body>
 		<header class="site-header">
 			<a href="/" class="wordmark">EventHub</a>
-			<nav aria-label="Cities">
+			<nav aria-label="Main">
 				{CITY_SLUGS.map((c) => (
 					<a href={`/${c}`} aria-current={c === city ? 'page' : undefined}>
 						{CITIES[c].name}
 					</a>
 				))}
+				<a href="/submit" aria-current={Astro.url.pathname === '/submit' ? 'page' : undefined}>Submit an event</a>
 			</nav>
 		</header>
 		<main>
@@ -51,9 +52,9 @@ const beacon = (env as { CF_BEACON_TOKEN?: string }).CF_BEACON_TOKEN;
 		</main>
 		<footer class="site-footer">
 			<p>
-				Listings are collected from Luma, Meetup and AllEvents every six hours. Booking happens on the original site. Times are in IST.
+				Listings are collected from Luma, Meetup and AllEvents every six hours, plus events people submit. Booking happens on the original site. Times are in IST.
 			</p>
-			<p><a href="https://github.com/garvitdby/eventhub">Source code on GitHub</a></p>
+			<p><a href="/privacy">Privacy</a> · <a href="https://github.com/garvitdby/eventhub">Source code on GitHub</a></p>
 		</footer>
 		{beacon && <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: beacon })} />}
 	</body>

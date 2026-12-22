@@ -5,7 +5,7 @@ import { CITY_SLUGS, eventPath } from '../lib/site';
 export const GET: APIRoute = async ({ site }) => {
 	const base = site!.href.replace(/\/$/, '');
 	const [events, ...counts] = await Promise.all([sitemapEvents(), ...CITY_SLUGS.map(categoryCounts)]);
-	const urls: { loc: string; lastmod?: number }[] = [{ loc: '/' }];
+	const urls: { loc: string; lastmod?: number }[] = [{ loc: '/' }, { loc: '/submit' }];
 	CITY_SLUGS.forEach((c, i) => {
 		urls.push({ loc: `/${c}` });
 		for (const cat of Object.keys(counts[i])) urls.push({ loc: `/${c}/${cat}` });

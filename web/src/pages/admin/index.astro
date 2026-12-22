@@ -1,0 +1,110 @@
+---
+import Base from '../../layouts/Base.astro';
+import Decide from '../../components/Decide.astro';
+import { COOKIE } from '../../lib/admin';
+import { CLAIM_REQUESTS, decideClaim, decideReport, decideSubmission, queue, REPORT_REASONS } from '../../lib/moderation';
+import { CATEGORIES, CITIES, eventPath, isCity, priceLabel, sourceName } from '../../lib/site';
+import { clock, longDate } from '../../lib/time';
+
+if (!Astro.locals.admin) return new Response(null, { status: 404 });
+
+let result: Awaited<ReturnType<typeof decideSubmission>> | undefined;
+if (Astro.request.method === 'POST') {
+	const form = await Astro.request.formData();
+	const action = form.get('action');
+	if (action === 'logout') {
+		Astro.cookies.delete(COOKIE, { path: '/admin' });
+		return Astro.redirect('/admin/login', 303);
+	}
+	const id = Number(form.get('id'));
+	const decide = { submission: decideSubmission, report: decideReport, claim: decideClaim }[String(form.get('kind'))];
+	if (!decide || !Number.isInteger(id) || (action !== 'approve' && action !== 'reject')) return new Response('Bad request', { status: 400 });
+	result = await decide(id, action === 'approve');
+	if ('goto' in result && result.goto) return Astro.redirect(result.goto, 303);
+}
+const q = await queue();
+const cityName = (c: string) => (isCity(c) ? CITIES[c].name : c);
+---
+
+<Base title="Moderation | EventHub" description="Moderation queue" noindex>
+	<div class="page-head">
+		<h1>Moderation</h1>
+		<p>{q.totals.submissions} submissions, {q.totals.reports} reports and {q.totals.claims} claims waiting.</p>
+	</div>
+	{
+		result && (
+			<p class:list={['notice', { error: 'error' in result }]} role="status">
+				{'error' in result ? result.error : result.ok}
+				{'existing' in result && result.existing && <> <a href={`/admin/event/${result.existing.id}`}>{result.existing.title}</a></>}
+			</p>
+		)
+	}
+
+	<section class="queue">
+		<h2>Submissions</h2>
+		{q.submissions.length === 0 && <p class="fine">Nothing waiting.</p>}
+		{q.submissions.map((s) => (
+			<article class="card">
+				<h3>{s.draft.title}</h3>
+				<p>
+					{longDate(s.draft.startsAt)}
+					{s.draft.hasTime && `, ${clock(s.draft.startsAt)}`}
+					{s.draft.endsAt && ` to ${longDate(s.draft.endsAt)}${s.draft.hasTime ? `, ${clock(s.draft.endsAt)}` : ''}`}
+				</p>
+				<p>
+					{[s.draft.venue, s.draft.locality, cityName(s.draft.city)].filter(Boolean).join(', ')} · {CATEGORIES[s.draft.category]} ·{' '}
+					{priceLabel(s.draft) ?? 'Price unknown'}
+				</p>
+				<p><a href={s.draft.sourceUrl} target="_blank" rel="noopener noreferrer nofollow">{s.draft.sourceUrl}</a></p>
+				{s.draft.description && <p class="card-text">{s.draft.description}</p>}
+				{s.sameDay.length > 0 && (
+					<details>
+						<summary>{s.sameDay.length === 60 ? '60+' : s.sameDay.length} already listed that day in {cityName(s.draft.city)}</summary>
+						<ul>{s.sameDay.map((e) => <li><a href={`/admin/event/${e.id}`}>{e.title}</a>{e.venue && `, ${e.venue}`}</li>)}</ul>
+					</details>
+				)}
+				<Decide kind="submission" id={s.id} yes="Approve" no="Reject" />
+			</article>
+		))}
+	</section>
+
+	<section class="queue">
+		<h2>Reports</h2>
+		{q.reports.length === 0 && <p class="fine">Nothing waiting.</p>}
+		{q.reports.map((r) => (
+			<article class="card">
+				<h3>{REPORT_REASONS[r.reason] ?? r.reason}: {r.event?.title ?? 'deleted event'}</h3>
+				{r.note && <p class="card-text">{r.note}</p>}
+				{r.event && (
+					<p>
+						<a href={`/admin/event/${r.event.id}`}>Edit or hide</a> · <a href={eventPath(r.event)}>Event page</a> ·{' '}
+						<a href={r.event.sourceUrl} target="_blank" rel="noopener noreferrer nofollow">Original on {sourceName(r.event)}</a>
+					</p>
+				)}
+				<Decide kind="report" id={r.id} yes="Mark as fixed" no="Dismiss" />
+			</article>
+		))}
+	</section>
+
+	<section class="queue">
+		<h2>Claims</h2>
+		{q.claims.length === 0 && <p class="fine">Nothing waiting.</p>}
+		{q.claims.map((c) => (
+			<article class="card">
+				<h3>{c.event?.title ?? 'Deleted event'}</h3>
+				<p>{CLAIM_REQUESTS[c.request] ?? c.request}</p>
+				<p>From {c.name}, {c.email}</p>
+				{c.note && <p class="card-text">{c.note}</p>}
+				{c.event && (
+					<p>
+						Look for <strong>{c.code}</strong> in the{' '}
+						<a href={c.event.sourceUrl} target="_blank" rel="noopener noreferrer nofollow">original on {sourceName(c.event)}</a>. Approve only if it's there.
+					</p>
+				)}
+				<Decide kind="claim" id={c.id} yes={c.request === 'remove' ? 'Approve and hide event' : 'Approve'} no="Reject" />
+			</article>
+		))}
+	</section>
+
+	<form method="post" action="/admin" class="queue"><button class="button" name="action" value="logout">Log out</button></form>
+</Base>

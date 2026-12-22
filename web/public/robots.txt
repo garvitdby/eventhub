@@ -1,4 +1,7 @@
 User-agent: *
 Disallow: /go/
+Disallow: /admin
+Disallow: /report/
+Disallow: /claim/
 
 Sitemap: https://eventhub.garvitdubey.me/sitemap.xml

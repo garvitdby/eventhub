@@ -1,0 +1,17 @@
+---
+interface Props {
+	kind: 'submission' | 'report' | 'claim';
+	id: number;
+	yes: string;
+	no: string;
+}
+const { kind, id, yes, no } = Astro.props;
+---
+
+<form method="post" action="/admin" class="actions">
+	<input type="hidden" name="kind" value={kind} />
+	<input type="hidden" name="id" value={id} />
+	<button class="button primary" name="action" value="approve">{yes}</button>
+	<button class="button" name="action" value="reject">{no}</button>
+	<slot />
+</form>

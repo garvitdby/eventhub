@@ -1,0 +1,87 @@
+---
+import Base from '../../layouts/Base.astro';
+import Field from '../../components/Field.astro';
+import Turnstile from '../../components/Turnstile.astro';
+import { db, schema } from '../../db';
+import { getEvent } from '../../lib/events';
+import { readPublicForm, SITE_KEY, textField } from '../../lib/guard';
+import { CLAIM_REQUESTS } from '../../lib/moderation';
+import { eventPath, sourceName } from '../../lib/site';
+import { nowSec } from '../../lib/time';
+
+const id = Astro.params.id ?? '';
+const ev = /^[a-f0-9]{8,32}$/.test(id) ? await getEvent(id) : undefined;
+if (!ev) return new Response(null, { status: 404 });
+
+/** Six characters from an alphabet without lookalikes (32 symbols, so a byte maps evenly). */
+const newCode = () => `EH-${[...crypto.getRandomValues(new Uint8Array(6))].map((b) => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 32]).join('')}`;
+
+const v = { name: '', email: '', request: 'verify', note: '' };
+const errors: Partial<Record<keyof typeof v, string>> = {};
+let problem: string | undefined;
+let code: string | undefined;
+if (Astro.request.method === 'POST' && SITE_KEY) {
+	const r = await readPublicForm(Astro.request);
+	v.name = textField(r.form, 'name', 100);
+	v.email = textField(r.form, 'email', 200);
+	v.request = textField(r.form, 'request', 20);
+	v.note = textField(r.form, 'note', 1000);
+	if (!v.name) errors.name = 'Enter your name.';
+	if (!/^[^\s@,;<>]+@[^\s@,;<>]+\.[^\s@,;<>]+$/.test(v.email)) errors.email = 'Enter an email like name@example.com.';
+	if (!Object.hasOwn(CLAIM_REQUESTS, v.request)) errors.request = 'Choose what you want to do.';
+	if (!r.error && !Object.keys(errors).length) {
+		code = newCode();
+		await db().insert(schema.claims).values({ ...v, note: v.note || null, eventId: ev.id, code, createdAt: nowSec() });
+	} else {
+		problem = r.error ?? 'Some details need fixing. They are marked below.';
+		Astro.response.status = r.error ? r.status : 422;
+	}
+}
+const aria = (k: keyof typeof v) => ({ id: k, name: k, 'aria-invalid': errors[k] ? ('true' as const) : undefined, 'aria-describedby': errors[k] && `${k}-error` });
+Astro.response.headers.set('Cache-Control', 'no-store');
+---
+
+<Base title="Claim this event | EventHub" description="Organizers can claim, correct or remove their listing." noindex>
+	{
+		code ? (
+			<div class="page-head">
+				<h1>One more step</h1>
+				<p>Add this code anywhere in the description of <a href={ev.sourceUrl} rel="noopener nofollow">your event on {sourceName(ev)}</a>:</p>
+				<p class="claim-code">{code}</p>
+				<p>It shows us that you control the listing. Save the code now, because this page won't show it again. You can delete it from your description once your request is done.</p>
+				<p><a href={eventPath(ev)}>Back to the event</a></p>
+			</div>
+		) : (
+			<>
+				<div class="page-head">
+					<h1>Is this your event?</h1>
+					<p>Organizers can claim, correct or remove <a href={eventPath(ev)}>{ev.title}</a>. You'll get a code to add to your page on {sourceName(ev)}, so we know it's you.</p>
+				</div>
+				{SITE_KEY ? (
+					<form method="post" class="form">
+						{problem && <p class="notice error" role="alert">{problem}</p>}
+						<Field name="request" label="What would you like to do?" error={errors.request}>
+							<select required {...aria('request')}>
+								{Object.entries(CLAIM_REQUESTS).map(([k, label]) => <option value={k} selected={v.request === k}>{label}</option>)}
+							</select>
+						</Field>
+						<Field name="name" label="Your name" error={errors.name}>
+							<input type="text" required maxlength="100" autocomplete="name" value={v.name} {...aria('name')} />
+						</Field>
+						<Field name="email" label="Email" error={errors.email}>
+							<input type="email" required maxlength="200" autocomplete="email" value={v.email} {...aria('email')} />
+						</Field>
+						<Field name="note" label="What should change? (optional)">
+							<textarea rows="4" maxlength="1000" {...aria('note')}>{v.note}</textarea>
+						</Field>
+						<p class="fine">We use your name and email only for this claim. See the <a href="/privacy">privacy page</a>.</p>
+						<Turnstile />
+						<button class="button primary" type="submit">Get my code</button>
+					</form>
+				) : (
+					<p>Claims aren't open yet.</p>
+				)}
+			</>
+		)
+	}
+</Base>

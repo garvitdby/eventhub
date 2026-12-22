@@ -1,0 +1,61 @@
+---
+import Base from '../../layouts/Base.astro';
+import Field from '../../components/Field.astro';
+import Turnstile from '../../components/Turnstile.astro';
+import { db, schema } from '../../db';
+import { getEvent } from '../../lib/events';
+import { readPublicForm, SITE_KEY, textField } from '../../lib/guard';
+import { REPORT_REASONS } from '../../lib/moderation';
+import { eventPath } from '../../lib/site';
+import { nowSec } from '../../lib/time';
+
+const id = Astro.params.id ?? '';
+const ev = /^[a-f0-9]{8,32}$/.test(id) ? await getEvent(id) : undefined;
+if (!ev) return new Response(null, { status: 404 });
+
+let reason = '';
+let note = '';
+let problem: string | undefined;
+let reasonError: string | undefined;
+if (Astro.request.method === 'POST' && SITE_KEY) {
+	const r = await readPublicForm(Astro.request);
+	reason = textField(r.form, 'reason', 20);
+	note = textField(r.form, 'note', 500);
+	if (!Object.hasOwn(REPORT_REASONS, reason)) reasonError = 'Choose what is wrong.';
+	if (!r.error && !reasonError) {
+		await db().insert(schema.reports).values({ eventId: ev.id, reason, note: note || null, createdAt: nowSec() });
+		return Astro.redirect(`/report/${ev.id}?sent=1`, 303);
+	}
+	problem = r.error ?? 'Choose what is wrong and send it again.';
+	Astro.response.status = r.error ? r.status : 422;
+}
+const sent = Astro.request.method === 'GET' && Astro.url.searchParams.has('sent');
+---
+
+<Base title="Report wrong info | EventHub" description="Tell us what is wrong with this listing." noindex>
+	<div class="page-head">
+		<h1>{sent ? 'Thanks for telling us' : 'Report wrong info'}</h1>
+		<p>{sent ? "We'll check it against the original listing." : 'About'} <a href={eventPath(ev)}>{sent ? 'Back to the event' : ev.title}</a></p>
+	</div>
+	{
+		!sent &&
+			(SITE_KEY ? (
+				<form method="post" class="form">
+					{problem && <p class="notice error" role="alert">{problem}</p>}
+					<Field name="reason" label="What's wrong?" error={reasonError}>
+						<select id="reason" name="reason" required aria-invalid={reasonError ? 'true' : undefined} aria-describedby={reasonError && 'reason-error'}>
+							<option value="">Choose one</option>
+							{Object.entries(REPORT_REASONS).map(([k, label]) => <option value={k} selected={reason === k}>{label}</option>)}
+						</select>
+					</Field>
+					<Field name="note" label="What should it say? (optional)">
+						<textarea id="note" name="note" rows="4" maxlength="500">{note}</textarea>
+					</Field>
+					<Turnstile />
+					<button class="button primary" type="submit">Send report</button>
+				</form>
+			) : (
+				<p>Reports aren't open yet.</p>
+			))
+	}
+</Base>

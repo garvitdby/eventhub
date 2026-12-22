@@ -1,0 +1,32 @@
+---
+import Base from '../../layouts/Base.astro';
+import { COOKIE, keyMatches, newSession, SESSION } from '../../lib/admin';
+import { textField, underLimit } from '../../lib/guard';
+
+if (Astro.locals.admin && Astro.request.method === 'GET') return Astro.redirect('/admin', 303);
+let problem: string | undefined;
+if (Astro.request.method === 'POST') {
+	if (!(await underLimit(Astro.request, 'login'))) {
+		problem = 'Too many attempts. Wait a minute and try again.';
+		Astro.response.status = 429;
+	} else if (await keyMatches(textField(await Astro.request.formData(), 'key', 200))) {
+		Astro.cookies.set(COOKIE, await newSession(), { httpOnly: true, secure: true, sameSite: 'strict', path: '/admin', maxAge: SESSION });
+		return Astro.redirect('/admin', 303);
+	} else {
+		problem = 'That key is not right.';
+		Astro.response.status = 401;
+	}
+}
+---
+
+<Base title="Admin login | EventHub" description="Admin login" noindex>
+	<div class="page-head"><h1>Admin login</h1></div>
+	<form method="post" class="form">
+		{problem && <p class="notice error" role="alert">{problem}</p>}
+		<div class="field">
+			<label for="key">Admin key</label>
+			<input type="password" id="key" name="key" required autocomplete="current-password" />
+		</div>
+		<button class="button primary" type="submit">Log in</button>
+	</form>
+</Base>
