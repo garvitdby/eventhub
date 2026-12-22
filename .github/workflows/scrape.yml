@@ -1,0 +1,31 @@
+name: scrape
+on:
+  schedule:
+    - cron: '17 */6 * * *' # every 6 hours, off the hour to avoid the top-of-hour rush
+  workflow_dispatch:
+concurrency:
+  group: scrape
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: scrapers
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: scrapers/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: python -m pytest -q
+      - run: python -m eventhub_scrapers
+        env:
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          D1_DATABASE_ID: 7c08e72c-94bf-45f8-bb1a-e19f65550a65

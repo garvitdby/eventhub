@@ -1,0 +1,129 @@
+import json
+import sqlite3
+from pathlib import Path
+
+from eventhub_scrapers import sql
+from eventhub_scrapers.categorize import categorize
+from eventhub_scrapers.dedupe import dedupe
+from eventhub_scrapers.jsonld import extract_events
+from eventhub_scrapers.normalize import normalize, parse_start
+from eventhub_scrapers.sources import Page
+
+NOW = 1766000000  # 2025-12-17, before every fixture event
+MIGRATIONS = Path(__file__).resolve().parents[2] / "web" / "migrations"
+BLR_LUMA = Page("luma", "bengaluru", None, "https://luma.com/bengaluru")
+BLR_AE = Page("allevents", "bengaluru", None, "https://allevents.in/bangalore/all")
+DEL_AE = Page("allevents", "delhi-ncr", "Gurugram", "https://allevents.in/gurgaon/all")
+
+
+def place(locality, name="Venue", region="KA", lat=None):
+    p = {"@type": "Place", "name": name,
+         "address": {"@type": "PostalAddress", "addressLocality": locality, "addressRegion": region}}
+    if lat:
+        p["geo"] = {"@type": "GeoCoordinates", "latitude": lat, "longitude": 77.6}
+    return p
+
+
+def html_with(*blocks):
+    tags = "".join(f'<script type="application/ld+json">{json.dumps(b)}</script>' for b in blocks)
+    return f"<html><head>{tags}</head><body></body></html>"
+
+
+LUMA_EVENT = {"@type": "Event", "name": "AI Builders Meetup", "startDate": "2026-12-22T15:30:00.000+05:30",
+              "endDate": "2026-12-22T18:00:00.000+05:30", "url": "https://luma.com/abc123",
+              "location": place("Bengaluru", "Autonomize AI", lat=12.97),
+              "offers": [{"@type": "Offer", "price": 0, "priceCurrency": "usd"}],
+              "image": ["https://images.lumacdn.com/x.jpg"]}
+
+
+def test_extract_handles_itemlist_list_and_noise():
+    page = html_with(
+        {"@type": "ItemList", "itemListElement": [{"@type": "ListItem", "item": LUMA_EVENT}]},
+        [{"@type": "MusicEvent", "name": "Gig", "startDate": "2026-12-25"}],
+        {"@type": "BreadcrumbList", "itemListElement": []},
+    ) + '<script type="application/ld+json">{broken</script>'
+    names = [e["name"] for e in extract_events(page)]
+    assert names == ["AI Builders Meetup", "Gig"]
+
+
+def test_parse_start_timezones():
+    assert parse_start("2026-12-22T15:30:00+05:30") == (1797933600, True)
+    assert parse_start("2026-12-22T10:00:00.000Z") == (1797933600, True)
+    assert parse_start("2026-12-22") == (1797877800, False)  # midnight IST
+    assert parse_start("not a date") is None
+
+
+def test_normalize_luma_event():
+    row = normalize(LUMA_EVENT, BLR_LUMA, NOW)
+    assert row["title"] == "AI Builders Meetup"
+    assert row["is_free"] is True and row["price_min"] == 0
+    assert row["category"] == "tech"
+    assert row["locality"] == "Bengaluru" and row["lat"] == 12.97
+    assert row["source_url"] == "https://luma.com/abc123"
+    assert row["dedupe_key"] == "bengaluru|2026-12-22|ai builders meetup"
+
+
+def test_normalize_filters_online_past_and_other_city():
+    online = {**LUMA_EVENT, "eventAttendanceMode": "https://schema.org/OnlineEventAttendanceMode"}
+    past = {**LUMA_EVENT, "startDate": "2020-01-01T10:00:00Z", "endDate": None}
+    elsewhere = {**LUMA_EVENT, "location": place("Mumbai", region="MH")}
+    for ev in (online, past, elsewhere):
+        assert normalize(ev, BLR_LUMA, NOW) is None
+
+
+def test_normalize_ncr_locality_and_paid_price():
+    ev = {"@type": "Event", "name": "Daily Ka Kaam Hai - Stand-up", "startDate": "2026-12-25",
+          "url": "https://allevents.in/gurgaon/x/1?ref=home",
+          "location": place("Gurgaon", "Kingdom of Dreams", "HR"),
+          "offers": {"@type": "AggregateOffer", "lowPrice": "1,499", "priceCurrency": "INR"}}
+    row = normalize(ev, DEL_AE, NOW)
+    assert row["locality"] == "Gurugram"
+    assert row["price_min"] == 1499 and row["is_free"] is False
+    assert row["has_time"] is False and row["category"] == "comedy"
+    assert row["source_url"] == "https://allevents.in/gurgaon/x/1"
+
+
+def test_price_unknown_is_not_paid():
+    ev = {k: v for k, v in LUMA_EVENT.items() if k != "offers"}
+    row = normalize(ev, BLR_LUMA, NOW)
+    assert row["price_min"] is None and row["is_free"] is False
+    row = normalize({**ev, "isAccessibleForFree": True}, BLR_LUMA, NOW)
+    assert row["is_free"] is True
+
+
+def test_dedupe_prefers_original_platform():
+    luma = normalize(LUMA_EVENT, BLR_LUMA, NOW)
+    copy = {**LUMA_EVENT, "name": "AI Builders Meetup!", "url": "https://allevents.in/bangalore/ai/9"}
+    ae = normalize(copy, BLR_AE, NOW)
+    other = normalize({**LUMA_EVENT, "name": "Pottery Workshop", "url": "https://luma.com/p"}, BLR_LUMA, NOW)
+    out = dedupe([ae, luma, other])
+    assert len(out) == 2
+    assert {r["source"] for r in out} == {"luma"}
+
+
+def test_categorize_whole_words_and_order():
+    assert categorize("Sunday Pottery Painting") == "art"
+    assert categorize("Thai Food Tasting in Dubai") == "food"  # no "ai" substring match
+    assert categorize("New Year's Bhajan Clubbing") == "spiritual"
+    assert categorize("Game On at Terrace - India vs Sri Lanka | 2nd T20I") == "sports"
+    assert categorize("Something Unusual") == "other"
+    assert categorize("Something Unusual", "A hands-on GenAI session") == "tech"
+
+
+def test_upsert_sql_runs_on_real_schema():
+    db = sqlite3.connect(":memory:")
+    for f in sorted(MIGRATIONS.glob("*.sql")):
+        db.executescript(f.read_text().replace("--> statement-breakpoint", ""))
+    row = normalize(LUMA_EVENT, BLR_LUMA, NOW)
+    row["title"] = "Rock'n'Roll Night; DROP TABLE events; --"
+    db.executescript(sql.upsert(row))
+    # Same event from another source (new id, same dedupe_key) updates instead of failing.
+    db.executescript(sql.upsert({**row, "id": "other", "source": "allevents", "venue": "New Venue"}))
+    db.execute("UPDATE events SET status = 'hidden'")
+    db.executescript(sql.upsert({**row, "id": "other"}))  # re-scrape keeps it hidden
+    rows = db.execute("SELECT title, venue, status, has_time FROM events").fetchall()
+    assert rows == [("Rock'n'Roll Night; DROP TABLE events; --", "Autonomize AI", "hidden", 1)]
+    db.executescript(sql.archive_past(row["starts_at"] + 10 ** 6))
+    db.execute("UPDATE events SET status = 'active'")
+    db.executescript(sql.archive_past(row["starts_at"] + 10 ** 6))
+    assert db.execute("SELECT status FROM events").fetchone() == ("archived",)

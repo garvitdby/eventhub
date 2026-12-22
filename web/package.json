@@ -13,7 +13,8 @@
     "generate-types": "cf workers types",
     "db:generate": "drizzle-kit generate",
     "db:migrate:local": "cf d1 migrations apply 7c08e72c-94bf-45f8-bb1a-e19f65550a65 --local --dir migrations",
-    "db:migrate:remote": "cf d1 migrations apply 7c08e72c-94bf-45f8-bb1a-e19f65550a65 --dir migrations"
+    "db:migrate:remote": "cf d1 migrations apply 7c08e72c-94bf-45f8-bb1a-e19f65550a65 --dir migrations",
+    "seed:local": "node scripts/seed-local.mjs"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^15.0.0",

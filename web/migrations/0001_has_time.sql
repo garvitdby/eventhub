@@ -1,0 +1,1 @@
+ALTER TABLE `events` ADD `has_time` integer DEFAULT true NOT NULL;
