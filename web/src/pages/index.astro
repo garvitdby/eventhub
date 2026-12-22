@@ -1,0 +1,25 @@
+---
+import { count } from 'drizzle-orm';
+import { db, schema } from '../db';
+
+let total = 0;
+try {
+	[{ total }] = await db().select({ total: count() }).from(schema.events);
+} catch (e) {
+	console.error('db unavailable', e);
+}
+---
+
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<meta name="viewport" content="width=device-width" />
+		<title>EventHub: every event in Delhi NCR and Bengaluru</title>
+	</head>
+	<body>
+		<h1>EventHub</h1>
+		<p>Every event in Delhi NCR and Bengaluru, in one place. Coming soon.</p>
+		<p>{total} events indexed.</p>
+	</body>
+</html>
