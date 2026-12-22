@@ -3,7 +3,7 @@ import Base from '../../layouts/Base.astro';
 import EventRow from '../../components/EventRow.astro';
 import { getEvent, related } from '../../lib/events';
 import { CATEGORIES, CITIES, eventPath, isCity, priceLabel, SOURCES } from '../../lib/site';
-import { clock, isoIST, longDate, nowSec } from '../../lib/time';
+import { clock, isoIST, istDayStart, longDate, nowSec } from '../../lib/time';
 
 const slug = Astro.params.slug ?? '';
 const id = slug.split('-')[0];
@@ -18,7 +18,9 @@ const more = await related(ev);
 const city = CITIES[ev.city];
 const source = SOURCES[ev.source] ?? ev.source;
 const price = priceLabel(ev);
-const archived = ev.status === 'archived' || (ev.endsAt ?? ev.startsAt + 10800) < now;
+// Date-only listings run to the end of their last day; timed ones without an end are assumed to last 3 hours.
+const endsBy = ev.hasTime ? (ev.endsAt ?? ev.startsAt + 10800) : istDayStart(ev.endsAt ?? ev.startsAt) + 86400;
+const archived = ev.status === 'archived' || endsBy < now;
 const multiDay = ev.endsAt && longDate(ev.endsAt) !== longDate(ev.startsAt);
 const when = multiDay ? `${longDate(ev.startsAt)} to ${longDate(ev.endsAt!)}` : longDate(ev.startsAt);
 const time = ev.hasTime ? `${clock(ev.startsAt)}${ev.endsAt && !multiDay ? ` to ${clock(ev.endsAt)}` : ''}` : `See ${source} for the time`;
