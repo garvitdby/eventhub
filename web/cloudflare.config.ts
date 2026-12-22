@@ -16,7 +16,7 @@ export default defineConfig({
 			// Cloudflare Web Analytics site token (public, free). Empty = no beacon.
 			CF_BEACON_TOKEN: bindings.text('82947f8620a5446a900f7ea79c6051f8'),
 			// Turnstile site key (public). Empty = forms stay closed.
-			TURNSTILE_SITE_KEY: bindings.text(''),
+			TURNSTILE_SITE_KEY: bindings.text('0x4AAAAAAG844t9R9PmrqXcw'),
 			TURNSTILE_SECRET: bindings.secret(),
 			ADMIN_KEY: bindings.secret(),
 			FORM_LIMIT: bindings.rateLimit({ namespace: '1001', simple: { limit: 5, period: 60 } }),
