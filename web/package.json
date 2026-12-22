@@ -23,6 +23,8 @@
     "drizzle-orm": "^0.45.4"
   },
   "devDependencies": {
-    "drizzle-kit": "^0.31.11"
+    "@astrojs/check": "^0.9.12",
+    "drizzle-kit": "^0.31.11",
+    "typescript": "^6.0.3"
   }
 }

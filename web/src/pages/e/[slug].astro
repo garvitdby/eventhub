@@ -1,0 +1,116 @@
+---
+import Base from '../../layouts/Base.astro';
+import EventRow from '../../components/EventRow.astro';
+import { getEvent, related } from '../../lib/events';
+import { CATEGORIES, CITIES, eventPath, isCity, priceLabel, SOURCES } from '../../lib/site';
+import { clock, isoIST, longDate, nowSec } from '../../lib/time';
+
+const slug = Astro.params.slug ?? '';
+const id = slug.split('-')[0];
+const ev = /^[a-f0-9]{8,32}$/.test(id) ? await getEvent(id) : undefined;
+if (!ev || !isCity(ev.city)) return new Response(null, { status: 404 });
+
+const path = eventPath(ev);
+if (Astro.url.pathname !== path) return Astro.redirect(path, 301);
+
+const now = nowSec();
+const more = await related(ev);
+const city = CITIES[ev.city];
+const source = SOURCES[ev.source] ?? ev.source;
+const price = priceLabel(ev);
+const archived = ev.status === 'archived' || (ev.endsAt ?? ev.startsAt + 10800) < now;
+const multiDay = ev.endsAt && longDate(ev.endsAt) !== longDate(ev.startsAt);
+const when = multiDay ? `${longDate(ev.startsAt)} to ${longDate(ev.endsAt!)}` : longDate(ev.startsAt);
+const time = ev.hasTime ? `${clock(ev.startsAt)}${ev.endsAt && !multiDay ? ` to ${clock(ev.endsAt)}` : ''}` : `See ${source} for the time`;
+const where = [ev.venue, ev.locality].filter((x, i, a) => x && a.indexOf(x) === i).join(', ') || city.name;
+const mapUrl =
+	ev.lat != null && ev.lng != null
+		? `https://www.openstreetmap.org/?mlat=${ev.lat}&mlon=${ev.lng}#map=17/${ev.lat}/${ev.lng}`
+		: null;
+const summary = (ev.description ?? '').replace(/\s+/g, ' ').trim();
+const metaDesc = `${when}${ev.hasTime ? `, ${clock(ev.startsAt)}` : ''} at ${where}. ${summary}`.slice(0, 155);
+
+const jsonld = {
+	'@context': 'https://schema.org',
+	'@type': 'Event',
+	name: ev.title,
+	startDate: isoIST(ev.startsAt, ev.hasTime),
+	...(ev.endsAt && { endDate: isoIST(ev.endsAt, ev.hasTime) }),
+	eventStatus: 'https://schema.org/EventScheduled',
+	eventAttendanceMode: 'https://schema.org/OfflineEventAttendanceMode',
+	url: new URL(path, Astro.site).href,
+	...(ev.imageUrl && { image: [ev.imageUrl] }),
+	...(summary && { description: summary.slice(0, 500) }),
+	location: {
+		'@type': 'Place',
+		name: ev.venue || ev.locality || city.name,
+		address: {
+			'@type': 'PostalAddress',
+			addressLocality: ev.locality || city.name,
+			addressRegion: city.region,
+			addressCountry: 'IN',
+		},
+		...(ev.lat != null && ev.lng != null && { geo: { '@type': 'GeoCoordinates', latitude: ev.lat, longitude: ev.lng } }),
+	},
+	...(price && {
+		offers: {
+			'@type': 'Offer',
+			url: ev.sourceUrl,
+			price: ev.isFree ? 0 : ev.priceMin,
+			priceCurrency: 'INR',
+			availability: 'https://schema.org/InStock',
+		},
+	}),
+};
+Astro.response.headers.set('Cache-Control', 'public, max-age=600');
+---
+
+<Base title={`${ev.title} | ${city.name} | EventHub`} description={metaDesc} city={ev.city} jsonld={jsonld} noindex={archived}>
+	<article class="event">
+		<div>
+			<p class="crumbs">
+				<a href={`/${ev.city}`}>{city.name}</a> / <a href={`/${ev.city}/${ev.category}`}>{CATEGORIES[ev.category] ?? 'Other'}</a>
+			</p>
+			<h1>{ev.title}</h1>
+			<dl class="facts">
+				<div><dt>Date</dt><dd>{when}</dd></div>
+				<div><dt>Time</dt><dd>{time}</dd></div>
+				<div>
+					<dt>Place</dt>
+					<dd>{where}{mapUrl && <> (<a href={mapUrl} rel="noopener">map</a>)</>}</dd>
+				</div>
+				<div><dt>Price</dt><dd>{price ?? `See ${source}`}</dd></div>
+			</dl>
+			{ev.description && <div class="event-desc">{ev.description}</div>}
+		</div>
+		<aside class="event-aside">
+			{
+				ev.imageUrl && (
+					<img class="event-image" src={ev.imageUrl} alt="" width="320" height="320" referrerpolicy="no-referrer" />
+				)
+			}
+			{
+				archived ? (
+					<p class="fine">This event has ended.</p>
+				) : (
+					<a class="button primary" href={`/go/${ev.id}`} rel="nofollow">
+						Book on {source}
+					</a>
+				)
+			}
+			<p class="fine">Opens the listing on {source}. EventHub doesn't sell tickets; check the details there before you go.</p>
+		</aside>
+	</article>
+	{
+		more.length > 0 && (
+			<section class="related">
+				<h2>{ev.category === 'other' ? 'More events' : `More ${CATEGORIES[ev.category]?.toLowerCase() ?? 'events'}`} in {city.name}</h2>
+				<ul class="rows">
+					{more.map((m) => (
+						<EventRow event={m} now={now} dated />
+					))}
+				</ul>
+			</section>
+		)
+	}
+</Base>

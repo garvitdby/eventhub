@@ -1,25 +1,61 @@
 ---
-import { count } from 'drizzle-orm';
-import { db, schema } from '../db';
+import Base from '../layouts/Base.astro';
+import EventRow from '../components/EventRow.astro';
+import { categoryCounts, listEvents } from '../lib/events';
+import { CATEGORIES, CITIES, CITY_SLUGS } from '../lib/site';
 
-let total = 0;
-try {
-	[{ total }] = await db().select({ total: count() }).from(schema.events);
-} catch (e) {
-	console.error('db unavailable', e);
-}
+const panels = await Promise.all(
+	CITY_SLUGS.map(async (slug) => {
+		const [{ rows, now }, counts] = await Promise.all([listEvents(slug, { page: 1, when: 'week' }), categoryCounts(slug)]);
+		const total = Object.values(counts).reduce((a, b) => a + b, 0);
+		const top = Object.entries(counts)
+			.filter(([c]) => c !== 'other')
+			.sort((a, b) => b[1] - a[1])
+			.slice(0, 6);
+		return { slug, name: CITIES[slug].name, rows: rows.slice(0, 6), now, total, top };
+	}),
+);
+Astro.response.headers.set('Cache-Control', 'public, max-age=300');
 ---
 
-<html lang="en">
-	<head>
-		<meta charset="utf-8" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<meta name="viewport" content="width=device-width" />
-		<title>EventHub: every event in Delhi NCR and Bengaluru</title>
-	</head>
-	<body>
-		<h1>EventHub</h1>
-		<p>Every event in Delhi NCR and Bengaluru, in one place. Coming soon.</p>
-		<p>{total} events indexed.</p>
-	</body>
-</html>
+<Base
+	title="EventHub: things to do in Delhi NCR and Bengaluru"
+	description="Meetups, gigs, comedy, workshops and parties in Delhi NCR and Bengaluru, from Luma, Meetup and AllEvents in one list. Updated every six hours."
+>
+	<div class="page-head">
+		<h1>Things to do in Delhi NCR and Bengaluru</h1>
+		<p>Meetups, gigs, comedy and workshops from Luma, Meetup and AllEvents, in one list. Updated every six hours.</p>
+	</div>
+	<div class="cities">
+		{
+			panels.map((p) => (
+				<section class="city-panel" aria-labelledby={`h-${p.slug}`}>
+					<h2 id={`h-${p.slug}`}>
+						<a href={`/${p.slug}`}>{p.name}</a>
+					</h2>
+					<p class="count">{p.total} upcoming events. Coming up this week:</p>
+					{p.rows.length ? (
+						<ul class="rows">
+							{p.rows.map((e) => (
+								<EventRow event={e} now={p.now} thumb={false} dated />
+							))}
+						</ul>
+					) : (
+						<p class="fine">Nothing listed for this week yet.</p>
+					)}
+					<div class="chip-wrap" style="margin-top:1rem">
+						{p.top.map(([c, n]) => (
+							<a class="chip" href={`/${p.slug}/${c}`}>
+								{CATEGORIES[c] ?? c}
+								<span class="n">{n}</span>
+							</a>
+						))}
+					</div>
+					<a class="all" href={`/${p.slug}`}>
+						See all {p.total} events in {p.name}
+					</a>
+				</section>
+			))
+		}
+	</div>
+</Base>

@@ -1,0 +1,14 @@
+---
+import Base from '../layouts/Base.astro';
+import { CITIES, CITY_SLUGS } from '../lib/site';
+---
+
+<Base title="Page not found | EventHub" description="This page doesn't exist." noindex>
+	<div class="empty-state">
+		<h1>Page not found</h1>
+		<p>The event may have been removed, or the link is mistyped. Browse the latest listings instead.</p>
+		<div class="chip-wrap">
+			{CITY_SLUGS.map((c) => <a class="button" href={`/${c}`}>Events in {CITIES[c].name}</a>)}
+		</div>
+	</div>
+</Base>

@@ -1,0 +1,22 @@
+---
+import Base from '../../layouts/Base.astro';
+import Listing from '../../components/Listing.astro';
+import { CITIES, isCity } from '../../lib/site';
+
+const { city } = Astro.params;
+if (!isCity(city)) return new Response(null, { status: 404 });
+const name = CITIES[city].name;
+Astro.response.headers.set('Cache-Control', 'public, max-age=300');
+---
+
+<Base
+	title={`Things to do in ${name}: events this week | EventHub`}
+	description={`Upcoming events in ${name}: meetups, gigs, comedy, workshops and more, collected from Luma, Meetup and AllEvents.`}
+	city={city}
+>
+	<div class="page-head">
+		<h1>Events in {name}</h1>
+		<p>Every upcoming event we found, soonest first. Pick a category or a date to narrow it down.</p>
+	</div>
+	<Listing city={city} />
+</Base>

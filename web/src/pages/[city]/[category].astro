@@ -1,0 +1,23 @@
+---
+import Base from '../../layouts/Base.astro';
+import Listing from '../../components/Listing.astro';
+import { CATEGORIES, CITIES, isCategory, isCity } from '../../lib/site';
+
+const { city, category } = Astro.params;
+if (!isCity(city) || !isCategory(category)) return new Response(null, { status: 404 });
+const name = CITIES[city].name;
+const label = CATEGORIES[category];
+const heading = category === 'other' ? `More events in ${name}` : `${label} events in ${name}`;
+Astro.response.headers.set('Cache-Control', 'public, max-age=300');
+---
+
+<Base
+	title={`${heading} | EventHub`}
+	description={`Upcoming ${label.toLowerCase()} events in ${name}, collected from Luma, Meetup and AllEvents. Updated every six hours.`}
+	city={city}
+>
+	<div class="page-head">
+		<h1>{heading}</h1>
+	</div>
+	<Listing city={city} category={category} />
+</Base>

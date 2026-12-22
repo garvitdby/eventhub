@@ -1,0 +1,37 @@
+---
+import type { Event } from '../lib/events';
+import { eventPath, priceLabel } from '../lib/site';
+import { clock, istDayStart, month, dayNum } from '../lib/time';
+
+interface Props {
+	event: Event;
+	now: number;
+	thumb?: boolean;
+	/** Show the date in the time column, for lists not grouped by day. */
+	dated?: boolean;
+}
+const { event: e, now, thumb = true, dated = false } = Astro.props;
+const price = priceLabel(e);
+const started = e.startsAt < istDayStart(now);
+const until = e.endsAt && started ? `Until ${dayNum(e.endsAt)} ${month(e.endsAt)}` : null;
+const place = [e.venue, e.locality !== e.venue ? e.locality : null].filter(Boolean).join(', ');
+---
+
+<li class="row">
+	{dated ? <span class="row-time">{started ? 'Now on' : `${dayNum(e.startsAt)} ${month(e.startsAt)}`}</span> : e.hasTime && !started ? <span class="row-time">{clock(e.startsAt)}</span> : <span class="row-time all-day">{until ?? 'Time on site'}</span>}
+	<div>
+		<h3 class="row-title"><a href={eventPath(e)}>{e.title}</a></h3>
+		<p class="row-meta">
+			{place && <span>{place}</span>}
+			{price && <span class={price === 'Free' ? 'price-free' : undefined}>{price}</span>}
+		</p>
+	</div>
+	{
+		thumb &&
+			(e.imageUrl ? (
+				<img class="row-thumb" src={e.imageUrl} alt="" width="72" height="72" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+			) : (
+				<span class="row-thumb empty" />
+			))
+	}
+</li>

@@ -1,0 +1,83 @@
+import { and, asc, count, eq, gte, isNotNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
+import { db, schema } from '../db';
+import type { CitySlug } from './site';
+import { istDayStart, nowSec, whenWindow, type When } from './time';
+
+const e = schema.events;
+export type Event = typeof e.$inferSelect;
+export type Price = 'free' | '500' | '1000';
+export const PRICES: Record<Price, string> = { free: 'Free', '500': 'Under ₹500', '1000': 'Under ₹1,000' };
+export const PAGE_SIZE = 40;
+
+export type Filters = { when?: When; category?: string; area?: string; price?: Price; page: number };
+
+/** Not over yet. Timed events without an end are assumed to run 3 hours; date-only ones last the day. */
+function upcoming(now: number): SQL {
+	return or(
+		and(eq(e.hasTime, true), gte(sql`coalesce(${e.endsAt}, ${e.startsAt} + 10800)`, now)),
+		and(eq(e.hasTime, false), gte(sql`coalesce(${e.endsAt}, ${e.startsAt})`, istDayStart(now))),
+	)!;
+}
+
+function where(city: CitySlug, f: Filters, now: number) {
+	const c: SQL[] = [eq(e.city, city), eq(e.status, 'active'), upcoming(now)];
+	if (f.category) c.push(eq(e.category, f.category));
+	if (f.area) c.push(eq(e.locality, f.area));
+	if (f.when) {
+		const [from, to] = whenWindow(f.when, now);
+		c.push(lt(e.startsAt, to));
+		// Ongoing multi-day events count for any window they overlap; tonight needs a real start time.
+		c.push(f.when === 'tonight' ? and(eq(e.hasTime, true), gte(e.startsAt, from))! : gte(sql`coalesce(${e.endsAt}, ${e.startsAt})`, from));
+	}
+	if (f.price) {
+		const free = or(eq(e.isFree, true), eq(e.priceMin, 0))!;
+		c.push(f.price === 'free' ? free : or(free, and(isNotNull(e.priceMin), lte(e.priceMin, Number(f.price))))!);
+	}
+	return and(...c);
+}
+
+/** Started events sort as if they start today. */
+const sortKey = (now: number) => sql`max(${e.startsAt}, ${istDayStart(now)})`;
+
+export async function listEvents(city: CitySlug, f: Filters) {
+	const now = nowSec();
+	const w = where(city, f, now);
+	const [rows, [{ total }]] = await Promise.all([
+		db().select().from(e).where(w).orderBy(sortKey(now), asc(e.startsAt), asc(e.title)).limit(PAGE_SIZE).offset((f.page - 1) * PAGE_SIZE),
+		db().select({ total: count() }).from(e).where(w),
+	]);
+	return { rows, total, now };
+}
+
+export async function categoryCounts(city: CitySlug) {
+	const rows = await db()
+		.select({ category: e.category, n: count() })
+		.from(e)
+		.where(and(eq(e.city, city), eq(e.status, 'active'), upcoming(nowSec())))
+		.groupBy(e.category);
+	return Object.fromEntries(rows.map((r) => [r.category, r.n])) as Record<string, number>;
+}
+
+export async function getEvent(id: string) {
+	const [row] = await db().select().from(e).where(and(eq(e.id, id), ne(e.status, 'hidden'))).limit(1);
+	return row;
+}
+
+export async function related(ev: Event, limit = 4) {
+	const now = nowSec();
+	return db()
+		.select()
+		.from(e)
+		.where(and(eq(e.city, ev.city), eq(e.category, ev.category), eq(e.status, 'active'), ne(e.id, ev.id), upcoming(now)))
+		.orderBy(sortKey(now), asc(e.startsAt))
+		.limit(limit);
+}
+
+export async function sitemapEvents() {
+	return db()
+		.select({ id: e.id, title: e.title, updatedAt: e.updatedAt })
+		.from(e)
+		.where(and(eq(e.status, 'active'), upcoming(nowSec())))
+		.orderBy(asc(e.startsAt))
+		.limit(5000);
+}

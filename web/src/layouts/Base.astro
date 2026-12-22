@@ -1,0 +1,60 @@
+---
+import { env } from 'cloudflare:workers';
+import '../styles/global.css';
+import { CITIES, CITY_SLUGS, type CitySlug } from '../lib/site';
+
+interface Props {
+	title: string;
+	description: string;
+	city?: CitySlug;
+	jsonld?: object;
+	noindex?: boolean;
+}
+const { title, description, city, jsonld, noindex } = Astro.props;
+const canonical = new URL(Astro.url.pathname, Astro.site);
+const beacon = (env as { CF_BEACON_TOKEN?: string }).CF_BEACON_TOKEN;
+---
+
+<!doctype html>
+<html lang="en-IN">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>{title}</title>
+		<meta name="description" content={description} />
+		<link rel="canonical" href={canonical} />
+		{noindex && <meta name="robots" content="noindex" />}
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:url" content={canonical} />
+		<meta property="og:type" content="website" />
+		<meta name="theme-color" content="#f5f6fa" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="preconnect" href="https://fonts.googleapis.com" />
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+		<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet" />
+		{jsonld && <script type="application/ld+json" set:html={JSON.stringify(jsonld).replace(/</g, '\\u003c')} />}
+	</head>
+	<body>
+		<header class="site-header">
+			<a href="/" class="wordmark">EventHub</a>
+			<nav aria-label="Cities">
+				{CITY_SLUGS.map((c) => (
+					<a href={`/${c}`} aria-current={c === city ? 'page' : undefined}>
+						{CITIES[c].name}
+					</a>
+				))}
+			</nav>
+		</header>
+		<main>
+			<slot />
+		</main>
+		<footer class="site-footer">
+			<p>
+				Listings are collected from Luma, Meetup and AllEvents every six hours. Booking happens on the original site. Times are in IST.
+			</p>
+			<p><a href="https://github.com/garvitdby/eventhub">Source code on GitHub</a></p>
+		</footer>
+		{beacon && <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: beacon })} />}
+	</body>
+</html>

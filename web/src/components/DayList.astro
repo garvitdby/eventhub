@@ -1,0 +1,36 @@
+---
+import EventRow from './EventRow.astro';
+import type { Event } from '../lib/events';
+import { dayNum, istDayStart, month, relativeDay } from '../lib/time';
+
+interface Props {
+	events: Event[];
+	now: number;
+}
+const { events, now } = Astro.props;
+const today = istDayStart(now);
+
+// Events that already started are shown under today.
+const days = new Map<number, Event[]>();
+for (const e of events) {
+	const day = Math.max(istDayStart(e.startsAt), today);
+	days.set(day, [...(days.get(day) ?? []), e]);
+}
+---
+
+{
+	[...days].map(([day, list]) => (
+		<section class:list={['day', { 'is-today': day === today }]} aria-label={`${relativeDay(day, now)} ${dayNum(day)} ${month(day)}`}>
+			<div class="day-rail" aria-hidden="true">
+				<span class="day-num">{dayNum(day)}</span>
+				<span class="day-rel">{relativeDay(day, now)}</span>
+				<span class="day-month">{month(day)}</span>
+			</div>
+			<ul class="rows">
+				{list.map((e) => (
+					<EventRow event={e} now={now} />
+				))}
+			</ul>
+		</section>
+	))
+}

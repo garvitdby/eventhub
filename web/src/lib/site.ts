@@ -1,0 +1,57 @@
+export const CITIES = {
+	'delhi-ncr': { name: 'Delhi NCR', region: 'Delhi', areas: ['Delhi', 'Gurugram', 'Noida'] },
+	bengaluru: { name: 'Bengaluru', region: 'Karnataka', areas: [] as string[] },
+} as const;
+
+export type CitySlug = keyof typeof CITIES;
+export const CITY_SLUGS = Object.keys(CITIES) as CitySlug[];
+export const isCity = (s: string | undefined): s is CitySlug => !!s && Object.hasOwn(CITIES, s);
+
+// Order here is display order. Keys match the scraper's categorize.py.
+export const CATEGORIES: Record<string, string> = {
+	tech: 'Tech',
+	business: 'Business and careers',
+	social: 'Social',
+	music: 'Music',
+	nightlife: 'Nightlife',
+	comedy: 'Comedy',
+	theatre: 'Theatre and poetry',
+	film: 'Film',
+	art: 'Art and design',
+	workshop: 'Workshops',
+	food: 'Food and drink',
+	sports: 'Sports',
+	fitness: 'Fitness and outdoors',
+	spiritual: 'Spiritual',
+	kids: 'Kids and family',
+	other: 'Other',
+};
+export const isCategory = (s: string | undefined): s is string => !!s && Object.hasOwn(CATEGORIES, s);
+
+export const SOURCES: Record<string, string> = {
+	luma: 'Luma',
+	meetup: 'Meetup',
+	allevents: 'AllEvents',
+	eventbrite: 'Eventbrite',
+};
+
+export const slugify = (s: string) =>
+	s
+		.toLowerCase()
+		.normalize('NFKD')
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '')
+		.slice(0, 60)
+		.replace(/-+$/, '');
+
+export const eventPath = (e: { id: string; title: string }) => {
+	const slug = slugify(e.title);
+	return slug ? `/e/${e.id}-${slug}` : `/e/${e.id}`;
+};
+
+/** null price means the source did not say: never show it as paid. */
+export const priceLabel = (e: { isFree: boolean; priceMin: number | null }) => {
+	if (e.isFree || e.priceMin === 0) return 'Free';
+	if (e.priceMin != null) return `From ₹${e.priceMin.toLocaleString('en-IN')}`;
+	return null;
+};

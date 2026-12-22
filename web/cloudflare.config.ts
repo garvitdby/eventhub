@@ -13,6 +13,8 @@ export default defineConfig({
 			ASSETS: bindings.assets(),
 			DB: bindings.d1({ name: 'eventhub-db', id: D1_ID }),
 			SITE_NAME: bindings.text('EventHub'),
+			// Cloudflare Web Analytics site token (public, free). Empty = no beacon.
+			CF_BEACON_TOKEN: bindings.text(''),
 		},
 		domains: ['eventhub.garvitdubey.me'],
 		observability: { enabled: true },

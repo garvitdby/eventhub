@@ -1,0 +1,113 @@
+---
+import DayList from './DayList.astro';
+import { categoryCounts, listEvents, PAGE_SIZE, PRICES, type Filters, type Price } from '../lib/events';
+import { CATEGORIES, CITIES, type CitySlug } from '../lib/site';
+import { isWhen, WHEN } from '../lib/time';
+
+interface Props {
+	city: CitySlug;
+	category?: string;
+}
+const { city, category } = Astro.props;
+const q = Astro.url.searchParams;
+const cityInfo = CITIES[city];
+
+const area = q.get('area') ?? undefined;
+const price = q.get('price');
+const f: Filters = {
+	category,
+	when: isWhen(q.get('when')) ? (q.get('when') as Filters['when']) : undefined,
+	area: area && (cityInfo.areas as readonly string[]).includes(area) ? area : undefined,
+	price: price && Object.hasOwn(PRICES, price) ? (price as Price) : undefined,
+	page: Math.min(Math.max(1, Number.parseInt(q.get('page') ?? '1') || 1), 50),
+};
+
+const [{ rows, total, now }, counts] = await Promise.all([listEvents(city, f), categoryCounts(city)]);
+
+/** Link to this listing with one filter changed. Changing a filter resets the page. */
+function href(change: Partial<Record<'when' | 'area' | 'price' | 'page', string | undefined>>, path = Astro.url.pathname) {
+	const p = new URLSearchParams();
+	const merged = { when: f.when, area: f.area, price: f.price, ...('page' in change ? {} : { page: undefined }), ...change };
+	for (const [k, v] of Object.entries(merged)) if (v) p.set(k, v);
+	const s = p.toString();
+	return s ? `${path}?${s}` : path;
+}
+const keep = (path: string) => href({}, path);
+const cats = Object.keys(CATEGORIES).filter((c) => counts[c] || c === category);
+const shown = (f.page - 1) * PAGE_SIZE + rows.length;
+const cityTotal = Object.values(counts).reduce((a, b) => a + b, 0);
+---
+
+<nav class="filters" aria-label="Filters">
+	<div class="filter-row" role="group" aria-label="Category">
+		<a class="chip" href={keep(`/${city}`)} aria-current={!category ? 'true' : undefined}>All<span class="n">{cityTotal}</span></a>
+		{
+			cats.map((c) => (
+				<a class="chip" href={keep(`/${city}/${c}`)} aria-current={c === category ? 'true' : undefined}>
+					{CATEGORIES[c]}
+					<span class="n">{counts[c] ?? 0}</span>
+				</a>
+			))
+		}
+	</div>
+	<div class="filter-row" role="group" aria-label="Date">
+		<a class="chip" href={href({ when: undefined })} aria-current={!f.when ? 'true' : undefined}>Any date</a>
+		{
+			Object.entries(WHEN).map(([k, label]) => (
+				<a class="chip" href={href({ when: k })} aria-current={f.when === k ? 'true' : undefined}>
+					{label}
+				</a>
+			))
+		}
+	</div>
+	<div class="filter-row" role="group" aria-label="Price and area">
+		<a class="chip" href={href({ price: undefined })} aria-current={!f.price ? 'true' : undefined}>Any price</a>
+		{
+			Object.entries(PRICES).map(([k, label]) => (
+				<a class="chip" href={href({ price: k })} aria-current={f.price === k ? 'true' : undefined}>
+					{label}
+				</a>
+			))
+		}
+		{
+			cityInfo.areas.length > 0 && (
+				<>
+					<a class="chip" href={href({ area: undefined })} aria-current={!f.area ? 'true' : undefined}>
+						All of {cityInfo.name}
+					</a>
+					{cityInfo.areas.map((a) => (
+						<a class="chip" href={href({ area: a })} aria-current={f.area === a ? 'true' : undefined}>
+							{a}
+						</a>
+					))}
+				</>
+			)
+		}
+	</div>
+	{f.price && <p class="filter-note">Many listings don't state a price, so they are left out when you filter by price.</p>}
+</nav>
+
+{
+	rows.length ? (
+		<>
+			<DayList events={rows} now={now} />
+			{shown < total && (
+				<div class="more">
+					<a class="button" href={href({ page: String(f.page + 1) })}>
+						Show {Math.min(PAGE_SIZE, total - shown)} more of {total - shown}
+					</a>
+				</div>
+			)}
+		</>
+	) : (
+		<div class="empty-state">
+			<h2>No events match these filters</h2>
+			<p>
+				Try a wider date range{category ? ' or another category' : ''}. New listings come in every six hours.
+			</p>
+			<a class="button" href={`/${city}`}>
+				See all events in {cityInfo.name}
+			</a>
+		</div>
+	)
+}
