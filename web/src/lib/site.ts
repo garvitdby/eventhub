@@ -35,6 +35,16 @@ export const SOURCES: Record<string, string> = {
 	eventbrite: 'Eventbrite',
 };
 
+/** Platform name, or the link's hostname for community submissions. */
+export const sourceName = (e: { source: string; sourceUrl: string }) => {
+	if (SOURCES[e.source]) return SOURCES[e.source];
+	try {
+		return new URL(e.sourceUrl).hostname.replace(/^www\./, '');
+	} catch {
+		return e.source;
+	}
+};
+
 export const slugify = (s: string) =>
 	s
 		.toLowerCase()

@@ -1,0 +1,59 @@
+---
+import Base from '../layouts/Base.astro';
+import EventForm from '../components/EventForm.astro';
+import Turnstile from '../components/Turnstile.astro';
+import { db, schema } from '../db';
+import { readPublicForm, SITE_KEY } from '../lib/guard';
+import { readFields, validate, type Errors, type Fields } from '../lib/submission';
+import { nowSec } from '../lib/time';
+
+let values: Partial<Fields> = {};
+let errors: Errors = {};
+let problem: string | undefined;
+
+if (Astro.request.method === 'POST' && SITE_KEY) {
+	const r = await readPublicForm(Astro.request);
+	if (r.form) {
+		const form = r.form;
+		const fields = readFields((k) => form.get(k));
+		values = fields;
+		errors = validate(fields, nowSec());
+		if (!r.error && !Object.keys(errors).length) {
+			await db().insert(schema.submissions).values({ payload: JSON.stringify(fields), createdAt: nowSec() });
+			return Astro.redirect('/submit?sent=1', 303);
+		}
+	}
+	problem = r.error ?? 'Some details need fixing. They are marked below.';
+	Astro.response.status = r.error ? r.status : 422;
+}
+const sent = Astro.request.method === 'GET' && Astro.url.searchParams.has('sent');
+---
+
+<Base title="Submit an event | EventHub" description="Add an event in Delhi NCR or Bengaluru to EventHub. Free, no account needed.">
+	{
+		sent ? (
+			<div class="page-head">
+				<h1>Thanks, we have your event</h1>
+				<p>A person checks every submission. Once approved, it appears in the city listing.</p>
+				<p><a href="/submit">Submit another event</a></p>
+			</div>
+		) : (
+			<>
+				<div class="page-head">
+					<h1>Submit an event</h1>
+					<p>For in-person events in Delhi NCR and Bengaluru. It's free, and a person checks each one before it's listed.</p>
+				</div>
+				{SITE_KEY ? (
+					<form method="post" action="/submit" class="form">
+						{problem && <p class="notice error" role="alert">{problem}</p>}
+						<EventForm values={values} errors={errors} />
+						<Turnstile />
+						<button class="button primary" type="submit">Submit event</button>
+					</form>
+				) : (
+					<p>Submissions aren't open yet.</p>
+				)}
+			</>
+		)
+	}
+</Base>

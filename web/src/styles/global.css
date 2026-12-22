@@ -7,6 +7,7 @@
 	--marigold: #f0a202;
 	--marigold-soft: #fdf0d2;
 	--focus: #f0a202;
+	--error: #b3261e;
 	--font: 'Archivo', system-ui, -apple-system, 'Segoe UI', sans-serif;
 	--measure: 68ch;
 	color-scheme: light;
@@ -526,6 +527,155 @@ main {
 	border-top: 1px solid var(--line);
 }
 
+/* Forms */
+.form {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 1.25rem;
+	max-width: 40rem;
+	margin-bottom: 1.5rem;
+}
+
+.field {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.field-pair {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 1.25rem;
+}
+
+.field label {
+	font-weight: 600;
+	margin-bottom: 0.375rem;
+}
+
+.field-hint {
+	margin: -0.25rem 0 0.375rem;
+	color: var(--muted);
+	font-size: 0.875rem;
+}
+
+.field-error {
+	margin: 0.375rem 0 0;
+	color: var(--error);
+	font-size: 0.875rem;
+	font-weight: 600;
+}
+
+.field input,
+.field select,
+.field textarea {
+	width: 100%;
+	min-height: 2.75rem;
+	padding: 0.5rem 0.75rem;
+	border: 1px solid #868aa3;
+	border-radius: 8px;
+	background: var(--surface);
+	color: var(--ink);
+	font: inherit;
+}
+
+.field input[readonly] {
+	background: var(--paper);
+	color: var(--muted);
+}
+
+.field [aria-invalid='true'] {
+	border-color: var(--error);
+}
+
+button.button {
+	font: inherit;
+	font-weight: 700;
+	cursor: pointer;
+	justify-self: start;
+}
+
+.notice {
+	margin: 0 0 1rem;
+	padding: 0.75rem 1rem;
+	border-radius: 8px;
+	background: var(--marigold-soft);
+	font-weight: 600;
+}
+
+.notice.error {
+	background: #fdeceb;
+	color: var(--error);
+}
+
+.form .notice {
+	margin: 0;
+}
+
+.claimed {
+	display: inline-block;
+	margin: 1.25rem 0 0;
+	padding: 0.125rem 0.5rem;
+	border-radius: 3px;
+	background: var(--marigold-soft);
+	font-weight: 600;
+	font-size: 0.875rem;
+}
+
+.page-head .claim-code {
+	color: var(--ink);
+	font-size: 2rem;
+	font-weight: 800;
+	letter-spacing: 0.04em;
+	user-select: all;
+}
+
+.prose {
+	max-width: var(--measure);
+}
+
+.prose h2 {
+	margin: 1.75rem 0 0.375rem;
+	font-size: 1.125rem;
+}
+
+.prose p {
+	margin: 0;
+}
+
+/* Moderation */
+.queue {
+	margin-bottom: 2.5rem;
+}
+
+.card {
+	padding: 1rem 0;
+	border-top: 1px solid var(--line);
+	max-width: var(--measure);
+	overflow-wrap: anywhere;
+}
+
+.card h3 {
+	margin: 0 0 0.375rem;
+	font-size: 1.0625rem;
+}
+
+.card p {
+	margin: 0 0 0.375rem;
+}
+
+.card-text {
+	white-space: pre-line;
+	color: var(--muted);
+}
+
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-top: 0.75rem;
+}
+
 @media (max-width: 52rem) {
 	.cities,
 	.event {
@@ -540,6 +690,9 @@ main {
 }
 
 @media (max-width: 40rem) {
+	.field-pair {
+		grid-template-columns: minmax(0, 1fr);
+	}
 	.day {
 		grid-template-columns: minmax(0, 1fr);
 		padding: 1rem 0;

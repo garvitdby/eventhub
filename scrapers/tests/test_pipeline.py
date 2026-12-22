@@ -160,3 +160,10 @@ def test_rescrape_keeps_locked_edits():
     db.executescript(sql.upsert({**row, "venue": "Wrong"}))
     db.executescript(sql.upsert({**row, "id": "other", "venue": "Wrong"}))
     assert db.execute("SELECT venue FROM events").fetchall() == [("Fixed Venue",)]
+
+
+def test_id_and_dedupe_key_match_the_web_form():
+    # Same expected values as web/tests/submission.test.ts.
+    row = normalize({**LUMA_EVENT, "name": "Rock'n'Roll Night — 2nd Edition!"}, BLR_LUMA, NOW)
+    assert row["id"] == "b39c0e4ac84a84fa"
+    assert row["dedupe_key"] == "bengaluru|2026-12-22|rock n roll night 2nd edition"

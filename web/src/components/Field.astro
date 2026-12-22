@@ -1,0 +1,16 @@
+---
+interface Props {
+	name: string;
+	label: string;
+	hint?: string;
+	error?: string;
+}
+const { name, label, hint, error } = Astro.props;
+---
+
+<div class="field">
+	<label for={name}>{label}</label>
+	{hint && <p class="field-hint" id={`${name}-hint`}>{hint}</p>}
+	<slot />
+	{error && <p class="field-error" id={`${name}-error`}>{error}</p>}
+</div>

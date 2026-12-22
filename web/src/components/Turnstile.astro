@@ -1,0 +1,7 @@
+---
+import { SITE_KEY } from '../lib/guard';
+---
+
+<div class="cf-turnstile" data-sitekey={SITE_KEY} data-theme="light" data-size="flexible"></div>
+<noscript><p class="field-error">Turn on JavaScript to send this form. It is needed for the spam check.</p></noscript>
+<script is:inline src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
