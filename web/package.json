@@ -12,7 +12,8 @@
     "astro": "astro",
     "generate-types": "cf workers types",
     "db:generate": "drizzle-kit generate",
-    "db:migrate:local": "cf d1 migrations apply 00000000-0000-4000-8000-000000000001 --local --dir migrations"
+    "db:migrate:local": "cf d1 migrations apply 7c08e72c-94bf-45f8-bb1a-e19f65550a65 --local --dir migrations",
+    "db:migrate:remote": "cf d1 migrations apply 7c08e72c-94bf-45f8-bb1a-e19f65550a65 --dir migrations"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^15.0.0",

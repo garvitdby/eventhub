@@ -1,10 +1,9 @@
 import { bindings, defineConfig } from 'cf/config';
 import * as entrypoint from '@astrojs/cloudflare/entrypoints/server' with { type: 'cf-worker' };
 
-// Local dev uses a fixed placeholder ID; production resolves the database by name.
-const LOCAL_D1_ID = '00000000-0000-4000-8000-000000000001';
+const D1_ID = '7c08e72c-94bf-45f8-bb1a-e19f65550a65'; // not a secret
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig({
 	worker: {
 		name: 'eventhub',
 		compatibilityDate: '2026-12-17',
@@ -12,10 +11,10 @@ export default defineConfig(({ mode }) => ({
 		entrypoint,
 		env: {
 			ASSETS: bindings.assets(),
-			DB: bindings.d1({ name: 'eventhub-db', ...(mode === 'production' ? {} : { id: LOCAL_D1_ID }) }),
+			DB: bindings.d1({ name: 'eventhub-db', id: D1_ID }),
 			SITE_NAME: bindings.text('EventHub'),
 		},
 		domains: ['eventhub.garvitdubey.me'],
 		observability: { enabled: true },
 	},
-}));
+});
