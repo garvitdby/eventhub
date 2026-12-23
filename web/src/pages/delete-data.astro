@@ -1,0 +1,63 @@
+---
+import Base from '../layouts/Base.astro';
+import Field from '../components/Field.astro';
+import Turnstile from '../components/Turnstile.astro';
+import { readPublicForm, SITE_KEY, textField } from '../lib/guard';
+import { eraseClaim } from '../lib/moderation';
+
+let email = '';
+let code = '';
+let problem: string | undefined;
+const errors: { email?: string; code?: string } = {};
+if (Astro.request.method === 'POST' && SITE_KEY) {
+	const r = await readPublicForm(Astro.request);
+	email = textField(r.form, 'email', 200);
+	code = textField(r.form, 'code', 20).toUpperCase();
+	if (!email) errors.email = 'Enter the email you used for the claim.';
+	if (!/^EH-[A-Z2-9]{6}$/.test(code)) errors.code = 'Enter the full code, like EH-ABC234.';
+	if (r.error || errors.email || errors.code) {
+		problem = r.error ?? 'Some details need fixing. They are marked below.';
+		Astro.response.status = r.error ? r.status : 422;
+	} else if (await eraseClaim(email, code)) {
+		return Astro.redirect('/delete-data?done=1', 303);
+	} else {
+		problem = 'No stored claim matches that email and code. Check both. If the claim was rejected or the event was removed, your details are already erased.';
+		Astro.response.status = 404;
+	}
+}
+const done = Astro.request.method === 'GET' && Astro.url.searchParams.has('done');
+const aria = (k: 'email' | 'code') => ({ id: k, name: k, 'aria-invalid': errors[k] ? ('true' as const) : undefined, 'aria-describedby': errors[k] && `${k}-error` });
+Astro.response.headers.set('Cache-Control', 'no-store');
+---
+
+<Base title="Delete your data | EventHub" description="Erase the name, email and request from your event claim." noindex>
+	<div class="page-head">
+		<h1>{done ? 'Your data is deleted' : 'Delete your data'}</h1>
+		{
+			done ? (
+				<p>We erased the claim, including your name and email. <a href="/">Back to events</a></p>
+			) : (
+				<p>Enter the email and code from your event claim. We erase the claim straight away, and the listing stops showing as claimed by you.</p>
+			)
+		}
+	</div>
+	{
+		!done &&
+			(SITE_KEY ? (
+				<form method="post" class="form">
+					{problem && <p class="notice error" role="alert">{problem}</p>}
+					<Field name="email" label="Email" error={errors.email}>
+						<input type="email" required maxlength="200" autocomplete="email" value={email} {...aria('email')} />
+					</Field>
+					<Field name="code" label="Claim code" error={errors.code}>
+						<input type="text" required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" value={code} {...aria('code')} />
+					</Field>
+					<p class="fine">Lost the code, or want a submitted event deleted? See the <a href="/privacy#delete">privacy page</a>.</p>
+					<Turnstile />
+					<button class="button primary" type="submit">Delete my data</button>
+				</form>
+			) : (
+				<p>This form isn't open yet.</p>
+			))
+	}
+</Base>

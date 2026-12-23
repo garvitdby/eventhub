@@ -78,7 +78,7 @@ export const claims = sqliteTable(
 	{
 		id: integer('id').primaryKey({ autoIncrement: true }),
 		eventId: text('event_id').notNull(),
-		name: text('name'), // name and email are erased on rejection
+		name: text('name'), // name, email and note are erased on rejection
 		email: text('email'),
 		request: text('request').notNull(), // verify | correct | remove
 		note: text('note'),

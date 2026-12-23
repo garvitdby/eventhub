@@ -10,12 +10,13 @@ import Base from '../layouts/Base.astro';
 		<h2>Submitting an event or a report</h2>
 		<p>We store what you type in the form. We don't ask for your name or contact details, so please leave them out. Approved events are public.</p>
 		<h2>Claiming an event</h2>
-		<p>We store your name, email and request so we can check the claim. If the claim is rejected, or you asked us to remove the event, your name and email are erased when we decide. Otherwise we keep them while the listing is claimed. They are never shown on the site.</p>
+		<p>We store your name, email and request so we can check the claim. If the claim is rejected, or you asked us to remove the event, your name, email and message are erased when we decide. Otherwise we keep them while the listing is claimed. They are never shown on the site.</p>
 		<h2>Spam protection</h2>
 		<p>Forms use Cloudflare Turnstile and a limit on how often they can be sent. Cloudflare processes your IP address and browser details for this. We don't save your IP address in our database.</p>
 		<h2>Other services</h2>
 		<p>The site runs on Cloudflare. Fonts load from Google, and event images load from the original event site, so those services receive your IP address.</p>
-		<h2>Deleting your data</h2>
-		<p>To have a claim or submission deleted, <a href="https://github.com/garvitdby/eventhub/issues">open an issue on GitHub</a> with the event link. Issues are public, so don't include your email or other personal details.</p>
+		<h2 id="delete">Deleting your data</h2>
+		<p>To delete a claim, <a href="/delete-data">enter your email and claim code</a>. It is erased straight away.</p>
+		<p>If you lost the code, or want a submitted event deleted, <a href="https://github.com/garvitdby/eventhub/issues">open an issue on GitHub</a> with the event link. Issues are public, so don't include your email or other personal details.</p>
 	</div>
 </Base>

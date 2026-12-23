@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gte, inArray, lt, ne, or } from 'drizzle-orm';
+import { and, asc, count, eq, gte, inArray, isNotNull, lt, ne, notExists, or, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
 import type { Event } from './events';
 import { buildEvent, validate, type Fields } from './submission';
@@ -108,7 +108,7 @@ export async function decideClaim(id: number, approve: boolean): Promise<Result>
 	if (!row) return { error: 'That claim was already handled.' };
 	const now = nowSec();
 	// Contact details are kept only while the organizer still has a claimed listing.
-	const erase = { name: null, email: null };
+	const erase = { name: null, email: null, note: null };
 	if (!approve) {
 		await d.update(claims).set({ status: 'rejected', decidedAt: now, ...erase }).where(pending);
 		return { ok: 'Claim rejected and contact details erased.' };
@@ -120,6 +120,26 @@ export async function decideClaim(id: number, approve: boolean): Promise<Result>
 	]);
 	if (remove) return { ok: 'Claim approved. The event is hidden and contact details are erased.' };
 	return { ok: 'Claim approved.', goto: row.request === 'correct' ? `/admin/event/${row.eventId}` : undefined };
+}
+
+/** Delete a claim at the organizer's request. The code is public once posted, so the email must match too. */
+export async function eraseClaim(email: string, code: string): Promise<boolean> {
+	const d = db();
+	const [row] = await d
+		.select({ id: claims.id, eventId: claims.eventId })
+		.from(claims)
+		.where(and(eq(claims.code, code), eq(sql`lower(${claims.email})`, email.toLowerCase())))
+		.limit(1);
+	if (!row) return false;
+	const stillClaimed = d
+		.select({ id: claims.id })
+		.from(claims)
+		.where(and(eq(claims.eventId, row.eventId), eq(claims.status, 'approved'), isNotNull(claims.email)));
+	await d.batch([
+		d.delete(claims).where(eq(claims.id, row.id)),
+		d.update(events).set({ claimedAt: null }).where(and(eq(events.id, row.eventId), notExists(stillClaimed))),
+	]);
+	return true;
 }
 
 export async function setHidden(ev: Event, hidden: boolean) {
