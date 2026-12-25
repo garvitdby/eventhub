@@ -19,6 +19,8 @@ export default defineConfig({
 			TURNSTILE_SITE_KEY: bindings.text('0x4AAAAAAG844t9R9PmrqXcw'),
 			TURNSTILE_SECRET: bindings.secret(),
 			ADMIN_KEY: bindings.secret(),
+			GOOGLE_CLIENT_ID: bindings.secret(),
+			GOOGLE_CLIENT_SECRET: bindings.secret(),
 			FORM_LIMIT: bindings.rateLimit({ namespace: '1001', simple: { limit: 5, period: 60 } }),
 		},
 		domains: ['eventhub.garvitdubey.me'],

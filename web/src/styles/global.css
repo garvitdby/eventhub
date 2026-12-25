@@ -76,7 +76,8 @@ main {
 
 .site-header nav {
 	display: flex;
-	gap: 1.25rem;
+	flex-wrap: wrap;
+	gap: 0.25rem 1.25rem;
 }
 
 .site-header nav a {
@@ -588,6 +589,34 @@ main {
 	border-color: var(--error);
 }
 
+.check {
+	display: flex;
+	gap: 0.75rem;
+	align-items: flex-start;
+}
+
+.check input {
+	flex: none;
+	width: 1.25rem;
+	height: 1.25rem;
+	margin: 0.125rem 0 0;
+	accent-color: var(--ink);
+}
+
+.account-section {
+	margin-top: 2.5rem;
+	max-width: var(--measure);
+}
+
+.account-section h2 {
+	margin: 0 0 0.5rem;
+	font-size: 1.25rem;
+}
+
+.account-section p {
+	margin: 0 0 0.5rem;
+}
+
 button.button {
 	font: inherit;
 	font-weight: 700;
@@ -641,6 +670,10 @@ button.button {
 
 .prose p {
 	margin: 0;
+}
+
+.prose p + p {
+	margin-top: 0.5rem;
 }
 
 /* Moderation */

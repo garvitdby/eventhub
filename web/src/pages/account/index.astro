@@ -1,0 +1,48 @@
+---
+import Base from '../../layouts/Base.astro';
+import { deleteUser } from '../../lib/session';
+import { longDate } from '../../lib/time';
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/login?next=/account', 303);
+
+let problem: string | undefined;
+if (Astro.request.method === 'POST') {
+	const form = await Astro.request.formData();
+	if (form.get('action') !== 'delete') return new Response('Bad request', { status: 400 });
+	if (form.get('confirm') === 'on') {
+		await deleteUser(Astro.cookies, user);
+		return Astro.redirect('/login?deleted=1', 303);
+	}
+	problem = 'Your account was not deleted. Tick the box to confirm.';
+	Astro.response.status = 422;
+}
+---
+
+<Base title="Your account | EventHub" description="Your EventHub account." noindex>
+	<div class="page-head"><h1>Your account</h1></div>
+	{problem && <p class="notice error" role="alert">{problem}</p>}
+	<dl class="facts">
+		<div><dt>Name</dt><dd>{user.name}</dd></div>
+		<div><dt>Email</dt><dd>{user.email}</dd></div>
+		<div><dt>Joined</dt><dd>{longDate(user.createdAt)}</dd></div>
+	</dl>
+	<form method="post" action="/logout" class="actions"><button class="button" type="submit">Log out</button></form>
+
+	<section class="account-section">
+		<h2>Your data</h2>
+		<p><a href="/account/export" download>Download your data</a> as a JSON file.</p>
+		<p>Event claims are stored separately. <a href="/delete-data">Delete a claim</a> with its code.</p>
+	</section>
+
+	<section class="account-section">
+		<h2>Delete your account</h2>
+		<form method="post" action="/account" class="form">
+			<label class="check">
+				<input type="checkbox" name="confirm" required />
+				<span>Erase my account and sign me out everywhere. This can't be undone.</span>
+			</label>
+			<button class="button" name="action" value="delete">Delete account</button>
+		</form>
+	</section>
+</Base>

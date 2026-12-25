@@ -89,3 +89,25 @@ export const claims = sqliteTable(
 	},
 	(t) => [index('claims_status').on(t.status, t.createdAt)],
 );
+
+export const users = sqliteTable('users', {
+	id: text('id').primaryKey(),
+	googleSub: text('google_sub').notNull().unique(), // the stable key; a Google email can change
+	email: text('email').notNull(),
+	name: text('name').notNull(),
+	consentedAt: integer('consented_at').notNull(), // last time they confirmed 18+ and the privacy page
+	createdAt: integer('created_at').notNull(),
+});
+
+export const sessions = sqliteTable(
+	'sessions',
+	{
+		tokenHash: text('token_hash').primaryKey(), // SHA-256 of the cookie; the cookie itself is never stored
+		userId: text('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		createdAt: integer('created_at').notNull(),
+		expiresAt: integer('expires_at').notNull(),
+	},
+	(t) => [index('sessions_user').on(t.userId), index('sessions_expires').on(t.expiresAt)],
+);

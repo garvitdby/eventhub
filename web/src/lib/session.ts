@@ -1,0 +1,80 @@
+import type { AstroCookies } from 'astro';
+import { and, eq, gt, lte } from 'drizzle-orm';
+import { db, schema } from '../db';
+import { randomToken, type Flow, type GoogleUser } from './google';
+import { DAY, nowSec } from './time';
+
+const { users, sessions } = schema;
+export type User = typeof users.$inferSelect;
+
+// __Host- cookies must be Secure, on path / and without a domain, so no other subdomain can set them.
+const SESSION = '__Host-eh_session';
+const FLOW = '__Host-eh_oauth';
+const LIFETIME = 30 * DAY;
+const base = { httpOnly: true, secure: true, sameSite: 'lax', path: '/' } as const;
+
+const hash = async (token: string) =>
+	[...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+export const setFlow = (cookies: AstroCookies, flow: Flow) => cookies.set(FLOW, flow, { ...base, maxAge: 600 });
+
+/** Read the pending sign-in once; it can't be replayed. */
+export function takeFlow(cookies: AstroCookies): Flow | undefined {
+	let flow: Partial<Flow> | undefined;
+	try {
+		flow = cookies.get(FLOW)?.json();
+	} catch {}
+	cookies.delete(FLOW, base);
+	return flow?.state && flow.nonce && flow.verifier ? (flow as Flow) : undefined;
+}
+
+export async function signIn(cookies: AstroCookies, g: GoogleUser) {
+	const d = db();
+	const now = nowSec();
+	const [{ id }] = await d
+		.insert(users)
+		.values({ id: crypto.randomUUID(), googleSub: g.sub, email: g.email, name: g.name, consentedAt: now, createdAt: now })
+		.onConflictDoUpdate({ target: users.googleSub, set: { email: g.email, name: g.name, consentedAt: now } })
+		.returning({ id: users.id });
+	await signOut(cookies);
+	const token = randomToken();
+	await d.batch([
+		d.delete(sessions).where(lte(sessions.expiresAt, now)),
+		d.insert(sessions).values({ tokenHash: await hash(token), userId: id, createdAt: now, expiresAt: now + LIFETIME }),
+	]);
+	cookies.set(SESSION, token, { ...base, maxAge: LIFETIME });
+}
+
+export async function currentUser(cookies: AstroCookies): Promise<User | undefined> {
+	const token = cookies.get(SESSION)?.value;
+	if (!token) return undefined;
+	const [row] = await db()
+		.select({ user: users })
+		.from(sessions)
+		.innerJoin(users, eq(users.id, sessions.userId))
+		.where(and(eq(sessions.tokenHash, await hash(token)), gt(sessions.expiresAt, nowSec())))
+		.limit(1);
+	return row?.user;
+}
+
+export async function signOut(cookies: AstroCookies) {
+	const token = cookies.get(SESSION)?.value;
+	if (token) await db().delete(sessions).where(eq(sessions.tokenHash, await hash(token)));
+	cookies.delete(SESSION, base);
+}
+
+/** Everything stored about a user, for the download. */
+export async function exportUser(user: User) {
+	const iso = (t: number) => new Date(t * 1000).toISOString();
+	const rows = await db().select({ createdAt: sessions.createdAt, expiresAt: sessions.expiresAt }).from(sessions).where(eq(sessions.userId, user.id));
+	return {
+		account: { id: user.id, googleId: user.googleSub, email: user.email, name: user.name, createdAt: iso(user.createdAt), consentedAt: iso(user.consentedAt) },
+		sessions: rows.map((s) => ({ signedInAt: iso(s.createdAt), expiresAt: iso(s.expiresAt) })),
+	};
+}
+
+/** Delete the account. Sessions go with it through the foreign key. */
+export async function deleteUser(cookies: AstroCookies, user: User) {
+	await db().delete(users).where(eq(users.id, user.id));
+	cookies.delete(SESSION, base);
+}

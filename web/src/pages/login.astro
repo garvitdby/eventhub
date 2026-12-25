@@ -1,0 +1,62 @@
+---
+import { env } from 'cloudflare:workers';
+import Base from '../layouts/Base.astro';
+import { authUrl, newFlow, safeNext } from '../lib/google';
+import { textField, underLimit } from '../lib/guard';
+import { setFlow } from '../lib/session';
+
+const ERRORS: Record<string, string> = {
+	cancelled: 'Sign-in was cancelled. Nothing was saved.',
+	expired: 'That sign-in took too long or was opened twice. Try again.',
+	failed: "Google sign-in didn't work. Try again in a minute.",
+};
+const params = Astro.url.searchParams;
+const open = !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
+let next = safeNext(params.get('next'));
+let problem = ERRORS[params.get('error') ?? ''];
+
+if (Astro.request.method === 'POST' && open) {
+	const form = await Astro.request.formData();
+	next = safeNext(textField(form, 'next', 500));
+	if (!(await underLimit(Astro.request, 'signin'))) {
+		problem = 'Too many attempts. Wait a minute and try again.';
+		Astro.response.status = 429;
+	} else if (form.get('agree') !== 'on') {
+		problem = 'Tick the box to confirm you are 18 or older and accept the privacy page.';
+		Astro.response.status = 422;
+	} else {
+		const flow = newFlow(next);
+		setFlow(Astro.cookies, flow);
+		const origin = import.meta.env.DEV ? Astro.url.origin : Astro.site!.origin;
+		return Astro.redirect(await authUrl(flow, env.GOOGLE_CLIENT_ID, `${origin}/auth/callback`), 303);
+	}
+} else if (Astro.locals.user) {
+	return Astro.redirect(next, 303);
+}
+const deleted = !problem && params.has('deleted');
+---
+
+<Base title="Sign in | EventHub" description="Sign in to EventHub with Google." noindex>
+	<div class="page-head">
+		<h1>{deleted ? 'Your account is deleted' : 'Sign in'}</h1>
+		<p>{deleted ? 'We erased your account and signed you out everywhere.' : 'You only need an account for personal features. Browsing and booking work without one.'}</p>
+	</div>
+	{
+		deleted ? (
+			<p><a href="/">Back to events</a></p>
+		) : open ? (
+			<form method="post" action="/login" class="form">
+				{problem && <p class="notice error" role="alert">{problem}</p>}
+				<input type="hidden" name="next" value={next} />
+				<label class="check">
+					<input type="checkbox" name="agree" required />
+					<span>I am 18 or older, and I agree to how EventHub uses my data as described on the <a href="/privacy">privacy page</a>.</span>
+				</label>
+				<p class="fine">Google shares your name, email address and profile photo link. We don't save the photo.</p>
+				<button class="button primary" type="submit">Continue with Google</button>
+			</form>
+		) : (
+			<p>Sign-in isn't open yet.</p>
+		)
+	}
+</Base>
