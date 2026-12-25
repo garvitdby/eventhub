@@ -21,12 +21,19 @@ if (Astro.request.method === 'POST') {
 
 <Base title="Admin login | EventHub" description="Admin login" noindex>
 	<div class="page-head"><h1>Admin login</h1></div>
+	{
+		Astro.locals.user ? (
+			<p class="notice error">You're signed in as {Astro.locals.user.email}, which is not the admin account. Log out on <a href="/account">your account page</a> to switch.</p>
+		) : (
+			<p><a class="button primary" href="/login?next=/admin">Sign in with Google</a></p>
+		)
+	}
 	<form method="post" class="form">
 		{problem && <p class="notice error" role="alert">{problem}</p>}
 		<div class="field">
 			<label for="key">Admin key</label>
 			<input type="password" id="key" name="key" required autocomplete="current-password" />
 		</div>
-		<button class="button primary" type="submit">Log in</button>
+		<button class="button" type="submit">Log in with key</button>
 	</form>
 </Base>

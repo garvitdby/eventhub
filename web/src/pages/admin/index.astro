@@ -2,6 +2,7 @@
 import Base from '../../layouts/Base.astro';
 import Decide from '../../components/Decide.astro';
 import { COOKIE } from '../../lib/admin';
+import { signOut } from '../../lib/session';
 import { CLAIM_REQUESTS, decideClaim, decideReport, decideSubmission, queue, REPORT_REASONS } from '../../lib/moderation';
 import { CATEGORIES, CITIES, eventPath, isCity, priceLabel, sourceName } from '../../lib/site';
 import { clock, longDate } from '../../lib/time';
@@ -14,6 +15,7 @@ if (Astro.request.method === 'POST') {
 	const action = form.get('action');
 	if (action === 'logout') {
 		Astro.cookies.delete(COOKIE, { path: '/admin' });
+		await signOut(Astro.cookies);
 		return Astro.redirect('/admin/login', 303);
 	}
 	const id = Number(form.get('id'));

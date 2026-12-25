@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import type { User } from './session';
 import { nowSec } from './time';
 
 export const COOKIE = 'eh_admin';
@@ -9,6 +10,9 @@ const enc = new TextEncoder();
 const adminKey = () => (env.ADMIN_KEY?.length >= 24 ? env.ADMIN_KEY : null);
 
 const hmacKey = (secret: string) => crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+
+/** The one Google account that may moderate. An unset ADMIN_SUB matches nobody. */
+export const isAdmin = (user: User | undefined) => !!env.ADMIN_SUB && user?.googleSub === env.ADMIN_SUB;
 
 /** Compare via HMAC verify, which is constant-time. */
 export async function keyMatches(input: string) {
