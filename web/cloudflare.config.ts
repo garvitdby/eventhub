@@ -18,7 +18,6 @@ export default defineConfig({
 			// Turnstile site key (public). Empty = forms stay closed.
 			TURNSTILE_SITE_KEY: bindings.text('0x4AAAAAAG844t9R9PmrqXcw'),
 			TURNSTILE_SECRET: bindings.secret(),
-			ADMIN_KEY: bindings.secret(),
 			ADMIN_SUB: bindings.secret(), // Google account ID of the admin
 			GOOGLE_CLIENT_ID: bindings.secret(),
 			GOOGLE_CLIENT_SECRET: bindings.secret(),

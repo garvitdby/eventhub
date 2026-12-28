@@ -1,5 +1,5 @@
 import { defineMiddleware } from 'astro:middleware';
-import { COOKIE, isAdmin, validSession } from './lib/admin';
+import { isAdmin } from './lib/admin';
 import { currentUser } from './lib/session';
 
 const under = (route: string, base: string) => route === base || route.startsWith(`${base}/`);
@@ -11,8 +11,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 	if (!admin && !['/account', '/login', '/logout', '/auth'].some((r) => under(route, r))) return next();
 
 	ctx.locals.user = await currentUser(ctx.cookies);
-	// The key login stays until Google admin login is confirmed in production.
-	if (admin) ctx.locals.admin = isAdmin(ctx.locals.user) || (await validSession(ctx.cookies.get(COOKIE)?.value));
+	if (admin) ctx.locals.admin = isAdmin(ctx.locals.user);
 	const res = admin && !ctx.locals.admin && route !== '/admin/login' ? ctx.redirect('/admin/login', 303) : await next();
 	res.headers.set('Cache-Control', 'no-store');
 	res.headers.set('X-Robots-Tag', 'noindex');
