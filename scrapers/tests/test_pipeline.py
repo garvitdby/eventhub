@@ -167,3 +167,21 @@ def test_id_and_dedupe_key_match_the_web_form():
     row = normalize({**LUMA_EVENT, "name": "Rock'n'Roll Night — 2nd Edition!"}, BLR_LUMA, NOW)
     assert row["id"] == "b39c0e4ac84a84fa"
     assert row["dedupe_key"] == "bengaluru|2026-12-22|rock n roll night 2nd edition"
+
+
+def test_groups_and_messages_are_erased_30_days_after_the_event():
+    db = _schema_db()
+    db.execute("PRAGMA foreign_keys = ON")
+    db.execute("INSERT INTO users VALUES ('u', 'g', 'u@example.com', 'U', 1, 1)")
+    row = normalize(LUMA_EVENT, BLR_LUMA, NOW)
+    db.executescript(sql.upsert(row))
+    db.execute("INSERT INTO pods VALUES ('p', ?, 'friends', 1)", (row["id"],))
+    db.execute("INSERT INTO pod_members VALUES ('m', 'p', ?, 'u', 'k', 'U', 1)", (row["id"],))
+    db.execute("INSERT INTO messages (pod_id, user_id, person_key, name, text, created_at) VALUES ('p', 'u', 'k', 'U', 'hi', 1)")
+    db.commit()
+    end = row["ends_at"] or row["starts_at"]
+    count = "SELECT (SELECT count(*) FROM pods) + (SELECT count(*) FROM pod_members) + (SELECT count(*) FROM messages)"
+    db.executescript(sql.erase_old_groups(end + 30 * 86400))
+    assert db.execute(count).fetchone() == (3,)
+    db.executescript(sql.erase_old_groups(end + 30 * 86400 + 1))
+    assert db.execute(count).fetchone() == (0,)

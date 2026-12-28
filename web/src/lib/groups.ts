@@ -41,7 +41,7 @@ export async function myGroup(user: User, eventId: string) {
 	const others = rows
 		.filter((r) => r.member.id !== me.id && !avoid.has(r.member.personKey))
 		.map((r) => ({ id: r.member.id, name: r.member.name, personKey: r.member.personKey, shared: shared(mine, r.interests ?? []) }));
-	return { name: me.name, others };
+	return { podId: me.podId, name: me.name, others, people: rows.length, avoid };
 }
 
 /** Put the user in the best group for an event, or start one. The caller checks the event, the RSVP and the name. */

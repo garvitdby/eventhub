@@ -1,9 +1,12 @@
 ---
+import Messages from '../../components/Messages.astro';
 import Base from '../../layouts/Base.astro';
+import { CHAT_MIN, chatState, readMessage, TEXT_MAX } from '../../lib/chat';
 import { getEvent, isOver } from '../../lib/events';
 import { joinGroup, leaveGroup, myGroup } from '../../lib/groups';
-import { textField, underLimit } from '../../lib/guard';
+import { chatLimit, textField, underLimit } from '../../lib/guard';
 import { cleanName } from '../../lib/match';
+import { hasMessages, messageIn, messagesIn, send } from '../../lib/messages';
 import { getProfile } from '../../lib/profile';
 import { getRsvp } from '../../lib/rsvp';
 import { block, PERSON_REASONS, report } from '../../lib/safety';
@@ -19,7 +22,10 @@ const user = Astro.locals.user;
 if (!user) return Astro.redirect(`/login?next=${encodeURIComponent(here)}`, 303);
 
 let problem: string | undefined;
-let group = await myGroup(user, ev.id);
+let chatProblem: string | undefined;
+let draft = '';
+const group = await myGroup(user, ev.id);
+const state = group && chatState(ev, group.people, await hasMessages(group.podId), nowSec());
 if (Astro.request.method === 'POST') {
 	const form = await Astro.request.formData();
 	const action = form.get('action');
@@ -28,7 +34,18 @@ if (Astro.request.method === 'POST') {
 		await leaveGroup(user.id, ev.id);
 		return Astro.redirect(back, 303);
 	}
-	if (!(await underLimit(Astro.request, 'group', user.id))) {
+	if (action === 'send') {
+		if (!group || state !== 'open') return Astro.redirect(group ? here : back, 303);
+		const { text, error } = readMessage(form.get('text'));
+		const allowed = !error && (await chatLimit('send', user.id));
+		if (allowed) {
+			await send(user, group.podId, group.name, text);
+			return Astro.redirect(`${here}#write`, 303);
+		}
+		draft = text;
+		chatProblem = error ?? "You're sending messages too fast. Wait a minute and try again.";
+		Astro.response.status = error ? 422 : 429;
+	} else if (!(await (action === 'join' ? underLimit(Astro.request, 'group', user.id) : chatLimit('safety', user.id)))) {
 		problem = 'Too many attempts. Wait a minute and try again.';
 		Astro.response.status = 429;
 	} else if (action === 'join') {
@@ -40,18 +57,22 @@ if (Astro.request.method === 'POST') {
 		problem = 'Use a name of up to 30 characters, without links, emails or phone numbers.';
 		Astro.response.status = 422;
 	} else if (action === 'block' || action === 'report') {
-		const person = group?.others.find((m) => m.id === form.get('member'));
+		// A message can be reported after its sender has left the group.
+		const about = Number(form.get('message'));
+		const sent = group && Number.isSafeInteger(about) && about > 0 ? await messageIn(group.podId, about) : undefined;
+		const person = sent && sent.userId !== user.id && !group!.avoid.has(sent.personKey) ? sent : group?.others.find((m) => m.id === form.get('member'));
 		if (!person) return Astro.redirect(here, 303);
 		if (action === 'report') {
 			const reason = textField(form, 'reason', 20);
 			if (!Object.hasOwn(PERSON_REASONS, reason)) return new Response('Bad request', { status: 400 });
-			await report(user.id, person, ev.id, reason, textField(form, 'note', 500));
+			await report(user.id, person, ev.id, reason, textField(form, 'note', 500), sent?.text);
 		}
 		if (action === 'block' || form.get('block') === 'on') await block(user.id, person);
 		return Astro.redirect(`${here}?done=${action}`, 303);
 	} else return new Response('Bad request', { status: 400 });
 }
 if (!group && !problem) return Astro.redirect(back, 303);
+const chat = group && (state === 'open' || state === 'closed') ? await messagesIn(group.podId, group.avoid) : [];
 const done = { block: "Blocked. You won't see each other in groups.", report: 'Thanks. A moderator will look at your report.' }[Astro.url.searchParams.get('done') ?? ''];
 ---
 
@@ -101,16 +122,66 @@ const done = { block: "Blocked. You won't see each other in groups.", report: 'T
 					))}
 					<p class="card">You appear as <strong>{group.name}</strong>.</p>
 				</section>
+				<section class="account-section chat" id="chat">
+					<h2>Chat</h2>
+					{state === 'early' && <p>Chat opens 72 hours before the event, once your group has {CHAT_MIN} people.</p>}
+					{state === 'few' && <p>Chat opens when your group has {CHAT_MIN} people.</p>}
+					{state === 'closed' && <p>This chat is closed. Messages are deleted 30 days after the event.</p>}
+					{(state === 'open' || chat.length > 0) && (
+						<ol class="messages" role="log" aria-label="Messages" tabindex="0" data-poll={state === 'open' ? `${here}/messages` : undefined}><Messages list={chat} userId={user.id} action={here} /></ol>
+					)}
+					{state === 'open' && (
+						<form method="post" action={`${here}#write`} class="form" id="write">
+							{chatProblem && <p class="notice error" role="alert" id="text-error">{chatProblem}</p>}
+							<div class="field">
+								<label for="text">Message</label>
+								<textarea id="text" name="text" rows="3" required maxlength={TEXT_MAX} aria-describedby={chatProblem ? 'text-error chat-hint' : 'chat-hint'} aria-invalid={chatProblem ? 'true' : undefined}>{draft}</textarea>
+							</div>
+							<button class="button primary" name="action" value="send">Send</button>
+							<p class="fine" id="chat-hint">Everyone in the group can read this, including people who join later. Links, emails and phone numbers can't be sent. New messages appear every few seconds.</p>
+						</form>
+					)}
+				</section>
 				<section class="account-section">
 					<h2>Before you meet</h2>
 					<p>We don't check who people are. Meet at the venue, tell a friend where you'll be, and don't send anyone money. In an emergency in India, call 112.</p>
 				</section>
 				<section class="account-section">
 					<h2>Leave this group</h2>
-					<p>You'll still be marked as going.</p>
+					<p>You'll still be marked as going. Messages you sent stay in the chat until the group is erased.</p>
 					<form method="post" action={here}><button class="button" name="action" value="leave">Leave group</button></form>
 				</section>
 			</>
 		)
 	}
 </Base>
+
+<script>
+	// Adds new messages while the page is visible. Without JavaScript, reloading does the same.
+	const list = document.querySelector<HTMLElement>('[data-poll]');
+	if (list) {
+		list.scrollTop = list.scrollHeight;
+		let busy = false;
+		const check = async () => {
+			if (document.hidden || busy) return;
+			busy = true;
+			try {
+				const last = list.querySelector<HTMLElement>('li:last-of-type')?.dataset.id ?? '0';
+				const r = await fetch(`${list.dataset.poll}?after=${last}`);
+				// Signed out, or no longer in the group.
+				if (r.redirected || r.status === 404) clearInterval(timer);
+				else if (r.ok) {
+					const html = (await r.text()).trim();
+					const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+					if (html) list.insertAdjacentHTML('beforeend', html);
+					if (html && atEnd) list.scrollTop = list.scrollHeight;
+				}
+			} catch {
+				// Offline: try again next time.
+			}
+			busy = false;
+		};
+		const timer = setInterval(check, 10_000);
+		document.addEventListener('visibilitychange', check);
+	}
+</script>

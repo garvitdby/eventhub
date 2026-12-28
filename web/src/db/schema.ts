@@ -171,6 +171,24 @@ export const podMembers = sqliteTable(
 	(t) => [uniqueIndex('pod_members_once').on(t.userId, t.eventId), index('pod_members_pod').on(t.podId), index('pod_members_event').on(t.eventId), index('pod_members_person').on(t.personKey)],
 );
 
+export const messages = sqliteTable(
+	'messages',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		podId: text('pod_id')
+			.notNull()
+			.references(() => pods.id, { onDelete: 'cascade' }),
+		userId: text('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		personKey: text('person_key').notNull(),
+		name: text('name').notNull(), // the sender's name in the group, kept if they leave
+		text: text('text').notNull(),
+		createdAt: integer('created_at').notNull(),
+	},
+	(t) => [index('messages_pod').on(t.podId, t.id), index('messages_user').on(t.userId), index('messages_person').on(t.personKey)],
+);
+
 // Blocks, reports and suspensions use the person key, so a new account doesn't escape them.
 export const blocks = sqliteTable(
 	'blocks',
@@ -191,11 +209,12 @@ export const userReports = sqliteTable(
 	{
 		id: integer('id').primaryKey({ autoIncrement: true }),
 		reporterId: text('reporter_id').references(() => users.id, { onDelete: 'set null' }),
-		reportedKey: text('reported_key'), // key, name and note are erased once decided
+		reportedKey: text('reported_key'), // key, name, note and quote are erased once decided
 		name: text('name'),
 		eventId: text('event_id').notNull(),
 		reason: text('reason').notNull(),
 		note: text('note'),
+		quote: text('quote'), // copies of the reported messages
 		status: text('status').notNull().default('pending'),
 		createdAt: integer('created_at').notNull(),
 		decidedAt: integer('decided_at'),

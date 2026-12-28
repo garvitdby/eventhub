@@ -1,10 +1,10 @@
-import { and, asc, count, desc, eq, or } from 'drizzle-orm';
+import { and, asc, count, desc, eq, or, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { dropEmptyPods } from './groups';
 import type { User } from './session';
 import { nowSec } from './time';
 
-const { blocks, events, podMembers, suspensions, userReports } = schema;
+const { blocks, events, messages, podMembers, suspensions, userReports } = schema;
 
 export const PERSON_REASONS: Record<string, string> = {
 	harassment: 'Harassment or threats',
@@ -49,12 +49,19 @@ export async function blockedEitherWay(userId: string, key: string): Promise<Set
 	return new Set(await Promise.all(rows.map((r) => (r.blockerId === userId ? r.blockedKey : sha256Hex(`person:${r.googleSub}`)))));
 }
 
-/** One open report per person and event from each reporter. */
-export const report = (userId: string, t: Target, eventId: string, reason: string, note: string) =>
+/** One open report per person and event from each reporter. Reporting more messages adds them to it. */
+export const report = (userId: string, t: Target, eventId: string, reason: string, note: string, quote?: string) =>
 	db()
 		.insert(userReports)
-		.values({ reporterId: userId, reportedKey: t.personKey, name: t.name, eventId, reason, note: note || null, createdAt: nowSec() })
-		.onConflictDoNothing();
+		.values({ reporterId: userId, reportedKey: t.personKey, name: t.name, eventId, reason, note: note || null, quote, createdAt: nowSec() })
+		.onConflictDoUpdate({
+			target: [userReports.reporterId, userReports.reportedKey, userReports.eventId],
+			set: {
+				note: sql`coalesce(${userReports.note}, excluded.note)`,
+				quote: sql`case when excluded.quote is null or instr(coalesce(${userReports.quote}, ''), excluded.quote) then ${userReports.quote}
+					else substr(coalesce(${userReports.quote} || char(10), '') || excluded.quote, 1, 5000) end`,
+			},
+		});
 
 export const reportsBy = (userId: string) =>
 	db()
@@ -79,7 +86,7 @@ export async function decidePerson(id: number, suspend: boolean) {
 	const [row] = await d.select().from(userReports).where(and(eq(userReports.id, id), eq(userReports.status, 'pending'))).limit(1);
 	if (!row?.reportedKey) return { error: 'That report was already handled.' };
 	const now = nowSec();
-	const settled = { decidedAt: now, reportedKey: null, name: null, note: null };
+	const settled = { decidedAt: now, reportedKey: null, name: null, note: null, quote: null };
 	if (!suspend) {
 		await d.update(userReports).set({ status: 'rejected', ...settled }).where(eq(userReports.id, id));
 		return { ok: 'Report dismissed.' };
@@ -87,10 +94,11 @@ export async function decidePerson(id: number, suspend: boolean) {
 	await d.batch([
 		d.insert(suspensions).values({ personKey: row.reportedKey, name: row.name ?? 'Unknown', reason: row.reason, createdAt: now }).onConflictDoNothing(),
 		d.delete(podMembers).where(eq(podMembers.personKey, row.reportedKey)),
+		d.delete(messages).where(eq(messages.personKey, row.reportedKey)),
 		dropEmptyPods(),
 		d.update(userReports).set({ status: 'approved', ...settled }).where(and(eq(userReports.reportedKey, row.reportedKey), eq(userReports.status, 'pending'))),
 	]);
-	return { ok: `Suspended: ${row.name}. They were removed from all groups.` };
+	return { ok: `Suspended: ${row.name}. They were removed from all groups and their messages were deleted.` };
 }
 
 export async function liftSuspension(id: number) {

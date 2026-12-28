@@ -49,6 +49,8 @@ const cityName = (c: string) => (isCity(c) ? CITIES[c].name : c);
 				<h3>{PERSON_REASONS[r.reason] ?? r.reason}: {r.name}</h3>
 				<p>In a group for {event ? <a href={eventPath(event)}>{event.title}</a> : 'a deleted event'}, {longDate(r.createdAt)}</p>
 				{r.note && <p class="card-text">{r.note}</p>}
+				{r.quote && <p>Messages they sent:</p>}
+				{r.quote && <p class="card-text">{r.quote}</p>}
 				<Decide kind="person" id={r.id} yes="Suspend" no="Dismiss" />
 			</article>
 		))}

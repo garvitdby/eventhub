@@ -11,6 +11,9 @@ export async function underLimit(request: Request, purpose: string, userId?: str
 	return (await env.FORM_LIMIT.limit({ key: `${purpose}:${who}` })).success;
 }
 
+/** A looser limit than forms: 15 a minute, counted separately for messages and for blocks and reports. */
+export const chatLimit = async (purpose: 'send' | 'safety', userId: string) => (await env.CHAT_LIMIT.limit({ key: `${purpose}:${userId}` })).success;
+
 async function human(token: unknown) {
 	if (typeof token !== 'string' || !token || !env.TURNSTILE_SECRET) return false;
 	try {

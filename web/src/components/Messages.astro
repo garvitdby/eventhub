@@ -1,0 +1,41 @@
+---
+import type { Message } from '../lib/messages';
+import { PERSON_REASONS } from '../lib/safety';
+import { clock, dayNum, isoIST, month } from '../lib/time';
+
+interface Props {
+	list: Message[];
+	userId: string;
+	action: string;
+}
+const { list, userId, action } = Astro.props;
+---
+
+{
+	list.map((m) => (
+		<li data-id={m.id} class:list={['message', { mine: m.userId === userId }]}>
+			<p class="message-head">
+				<strong>{m.userId === userId ? 'You' : m.name}</strong> <time datetime={isoIST(m.createdAt, true)}>{dayNum(m.createdAt)} {month(m.createdAt)}, {clock(m.createdAt)}</time>
+			</p>
+			<p class="message-text">{m.text}</p>
+			{m.userId !== userId && (
+				<details>
+					<summary>Report<span class="sr-only"> message from {m.name}</span></summary>
+					<form method="post" action={action} class="form group-report">
+						<input type="hidden" name="message" value={m.id} />
+						<div class="field">
+							<label for={`why-${m.id}`}>What's wrong?</label>
+							<select id={`why-${m.id}`} name="reason" required>
+								<option value="">Choose a reason</option>
+								{Object.entries(PERSON_REASONS).map(([value, label]) => <option value={value}>{label}</option>)}
+							</select>
+						</div>
+						<label class="check"><input type="checkbox" name="block" checked /><span>Also block {m.name}</span></label>
+						<button class="button" name="action" value="report">Report message</button>
+						<p class="fine">A moderator gets a copy of this message.</p>
+					</form>
+				</details>
+			)}
+		</li>
+	))
+}

@@ -26,6 +26,12 @@ def upsert(row: dict) -> str:
     return f"INSERT INTO events ({cols}) VALUES ({vals}) ON CONFLICT DO UPDATE SET {sets} WHERE events.locked = 0;"
 
 
+def erase_old_groups(now: int) -> str:
+    # Members and messages go with their group (ON DELETE CASCADE).
+    return ("DELETE FROM pods WHERE event_id IN "
+            f"(SELECT id FROM events WHERE COALESCE(ends_at, starts_at) < {now - 30 * 86400});")
+
+
 def archive_past(now: int) -> str:
     # Date-only events are stored as midnight IST and last until the end of their final day.
     return (f"UPDATE events SET status = 'archived', updated_at = {now} "
