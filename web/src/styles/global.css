@@ -36,10 +36,32 @@ a {
 	color: inherit;
 }
 
-:focus-visible {
+/* Browsers put focus inside date and time inputs, where :focus-visible doesn't match the input. */
+:focus-visible,
+input:is([type='date'], [type='time']):focus-within {
 	outline: 3px solid var(--focus);
 	outline-offset: 2px;
 	border-radius: 2px;
+}
+
+main:focus {
+	outline: none;
+}
+
+.skip {
+	position: absolute;
+	top: 0.5rem;
+	left: 0.5rem;
+	z-index: 2;
+	padding: 0.5rem 1rem;
+	border-radius: 8px;
+	background: var(--ink);
+	color: var(--surface);
+	font-weight: 600;
+}
+
+.skip:not(:focus) {
+	transform: translateY(-200%);
 }
 
 img {

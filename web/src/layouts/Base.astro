@@ -36,6 +36,7 @@ const beacon = (env as { CF_BEACON_TOKEN?: string }).CF_BEACON_TOKEN;
 		{jsonld && <script type="application/ld+json" set:html={JSON.stringify(jsonld).replace(/</g, '\\u003c')} />}
 	</head>
 	<body>
+		<a class="skip" href="#main">Skip to content</a>
 		<header class="site-header">
 			<a href="/" class="wordmark">EventHub</a>
 			<nav aria-label="Main">
@@ -48,7 +49,7 @@ const beacon = (env as { CF_BEACON_TOKEN?: string }).CF_BEACON_TOKEN;
 				<a href="/account" aria-current={Astro.url.pathname === '/account' ? 'page' : undefined}>Account</a>
 			</nav>
 		</header>
-		<main>
+		<main id="main" tabindex="-1">
 			<slot />
 		</main>
 		<footer class="site-footer">
