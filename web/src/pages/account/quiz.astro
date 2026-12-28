@@ -36,7 +36,7 @@ if (Astro.request.method === 'POST') {
 <Base title="Your profile | EventHub" description="Tell EventHub what you like." noindex>
 	<div class="page-head">
 		<h1>Your profile</h1>
-		<p>Ten quick questions. Your answers will help us suggest events and people when those features open. Other users can't see them.</p>
+		<p>Ten quick questions. We use your answers to pick events for you, and later to suggest people to go with. Other users can't see them.</p>
 	</div>
 	<form method="post" action="/account/quiz" class="form quiz">
 		{problem && <p class="notice error" role="alert">{problem}</p>}

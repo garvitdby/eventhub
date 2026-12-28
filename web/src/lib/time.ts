@@ -5,6 +5,7 @@ export const DAY = 86400;
 export const nowSec = () => Math.floor(Date.now() / 1000);
 export const istDayStart = (t: number) => Math.floor((t + IST) / DAY) * DAY - IST;
 const istWeekday = (t: number) => new Date((t + IST) * 1000).getUTCDay(); // 0 = Sunday
+export const isWeekend = (t: number) => istWeekday(t) % 6 === 0;
 
 const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', ...o });
 const weekdayF = f({ weekday: 'short' });

@@ -89,7 +89,7 @@ const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erase
 							<div><dt>{q.short}</dt><dd>{answers[id]!.map((o) => q.options[o]).filter(Boolean).join(', ')}</dd></div>
 						))}
 					</dl>
-					<p class="actions"><a class="button" href="/account/quiz">Edit profile</a></p>
+					<p class="actions"><a class="button primary" href="/for-you">See events for you</a><a class="button" href="/account/quiz">Edit profile</a></p>
 				</>
 			) : (
 				<>

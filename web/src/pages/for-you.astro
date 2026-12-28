@@ -1,0 +1,35 @@
+---
+import EventRow from '../components/EventRow.astro';
+import Base from '../layouts/Base.astro';
+import { upcomingIn } from '../lib/events';
+import { getProfile, toAnswers } from '../lib/profile';
+import { recommend } from '../lib/recs';
+import { myEvents } from '../lib/rsvp';
+import { CITIES, isCity } from '../lib/site';
+import { nowSec } from '../lib/time';
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/login?next=/for-you', 303);
+
+const now = nowSec();
+const profile = await getProfile(user.id);
+const city = profile && isCity(profile.city) ? profile.city : undefined;
+const picks = profile && city ? recommend(...(await Promise.all([upcomingIn(city, now), toAnswers(profile), myEvents(user.id)])), now) : [];
+---
+
+<Base title="For you | EventHub" description="Events picked for you." noindex>
+	<div class="page-head">
+		<h1>For you</h1>
+		{
+			city ? (
+				<p>Events in {CITIES[city].name}, picked from your profile and the events you marked. <a href="/account/quiz">Edit your profile</a> to change them.</p>
+			) : (
+				<p>Answer ten quick questions and we'll pick events for you. Only three are required.</p>
+			)
+		}
+	</div>
+	{!city && <p><a class="button primary" href="/account/quiz">Set up your profile</a></p>}
+	{picks.length > 0 && <ul class="rows picks">{picks.map((p) => <EventRow event={p.event} now={now} dated note={p.reason} />)}</ul>}
+	{city && !picks.length && <p>Nothing new to suggest right now. <a href={`/${city}`}>See all events in {CITIES[city].name}</a>.</p>}
+	{city && picks.length > 0 && <p class="more"><a class="button" href={`/${city}`}>All events in {CITIES[city].name}</a></p>}
+</Base>

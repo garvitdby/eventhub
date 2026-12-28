@@ -77,6 +77,15 @@ export async function related(ev: Event, limit = 4) {
 		.limit(limit);
 }
 
+/** Everything coming up in a city, soonest first. */
+export const upcomingIn = (city: CitySlug, now: number) =>
+	db()
+		.select()
+		.from(e)
+		.where(and(eq(e.city, city), eq(e.status, 'active'), upcoming(now)))
+		.orderBy(sortKey(now), asc(e.startsAt), asc(e.title))
+		.limit(300);
+
 export async function sitemapEvents() {
 	return db()
 		.select({ id: e.id, title: e.title, updatedAt: e.updatedAt })

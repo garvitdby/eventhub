@@ -13,7 +13,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 		ctx.locals.user = await currentUser(ctx.cookies);
 		return next();
 	}
-	if (!admin && !['/account', '/login', '/logout', '/auth'].some((r) => under(route, r))) return next();
+	if (!admin && !['/account', '/for-you', '/login', '/logout', '/auth'].some((r) => under(route, r))) return next();
 
 	ctx.locals.user = await currentUser(ctx.cookies);
 	if (admin) ctx.locals.admin = isAdmin(ctx.locals.user);
