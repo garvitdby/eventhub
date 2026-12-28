@@ -1,9 +1,12 @@
 ---
+import EventRow from '../../components/EventRow.astro';
 import Base from '../../layouts/Base.astro';
+import { isOver } from '../../lib/events';
 import { getProfile, toAnswers } from '../../lib/profile';
 import { QUIZ } from '../../lib/quiz';
 import { deleteUser } from '../../lib/session';
-import { longDate } from '../../lib/time';
+import { myEvents, RSVPS } from '../../lib/rsvp';
+import { longDate, nowSec } from '../../lib/time';
 
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/login?next=/account', 303);
@@ -19,7 +22,10 @@ if (Astro.request.method === 'POST') {
 	problem = 'Your account was not deleted. Tick the box to confirm.';
 	Astro.response.status = 422;
 }
-const profile = await getProfile(user.id);
+const [profile, mine] = await Promise.all([getProfile(user.id), myEvents(user.id)]);
+const now = nowSec();
+const past = mine.filter((m) => isOver(m.event, now));
+const coming = mine.filter((m) => !past.includes(m)).reverse();
 const answers = profile && toAnswers(profile);
 const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erased.' }[Astro.url.searchParams.get('profile') ?? ''];
 ---
@@ -34,6 +40,25 @@ const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erase
 		<div><dt>Joined</dt><dd>{longDate(user.createdAt)}</dd></div>
 	</dl>
 	<form method="post" action="/logout" class="actions"><button class="button" type="submit">Log out</button></form>
+
+	<section class="account-section">
+		<h2>My events</h2>
+		{
+			coming.length > 0 ? (
+				<ul class="rows">{coming.map((m) => <EventRow event={m.event} now={now} dated note={RSVPS[m.status]} />)}</ul>
+			) : (
+				<p>Nothing coming up. Open an event and choose Going, Interested or Save to keep it here.</p>
+			)
+		}
+		{
+			past.length > 0 && (
+				<details>
+					<summary>Past events ({past.length})</summary>
+					<ul class="rows">{past.map((m) => <EventRow event={m.event} now={now} dated past note={RSVPS[m.status]} />)}</ul>
+				</details>
+			)
+		}
+	</section>
 
 	<section class="account-section">
 		<h2>Your profile</h2>

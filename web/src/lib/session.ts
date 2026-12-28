@@ -3,6 +3,7 @@ import { and, eq, gt, lte } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { randomToken, type Flow, type GoogleUser } from './google';
 import { getProfile, toAnswers } from './profile';
+import { allRsvps } from './rsvp';
 import { DAY, nowSec } from './time';
 
 const { users, sessions } = schema;
@@ -67,16 +68,17 @@ export async function signOut(cookies: AstroCookies) {
 /** Everything stored about a user, for the download. */
 export async function exportUser(user: User) {
 	const iso = (t: number) => new Date(t * 1000).toISOString();
-	const profile = await getProfile(user.id);
+	const [profile, rsvps] = await Promise.all([getProfile(user.id), allRsvps(user.id)]);
 	const rows = await db().select({ createdAt: sessions.createdAt, expiresAt: sessions.expiresAt }).from(sessions).where(eq(sessions.userId, user.id));
 	return {
 		account: { id: user.id, googleId: user.googleSub, email: user.email, name: user.name, createdAt: iso(user.createdAt), consentedAt: iso(user.consentedAt) },
 		profile: profile ? { answers: toAnswers(profile), quizVersion: profile.quizVersion, updatedAt: iso(profile.updatedAt) } : null,
+		events: rsvps.map((r) => ({ ...r, createdAt: iso(r.createdAt), updatedAt: iso(r.updatedAt) })),
 		sessions: rows.map((s) => ({ signedInAt: iso(s.createdAt), expiresAt: iso(s.expiresAt) })),
 	};
 }
 
-/** Delete the account. Sessions and the profile go with it through their foreign keys. */
+/** Delete the account. Sessions, the profile and RSVPs go with it through their foreign keys. */
 export async function deleteUser(cookies: AstroCookies, user: User) {
 	await db().delete(users).where(eq(users.id, user.id));
 	cookies.delete(SESSION, base);

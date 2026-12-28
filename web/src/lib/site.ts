@@ -59,6 +59,10 @@ export const eventPath = (e: { id: string; title: string }) => {
 	return slug ? `/e/${e.id}-${slug}` : `/e/${e.id}`;
 };
 
+/** Venue and area, or the city when the source gave neither. */
+export const placeName = (e: { venue: string | null; locality: string | null; city: string }) =>
+	[e.venue, e.locality].filter((x, i, a) => x && a.indexOf(x) === i).join(', ') || (isCity(e.city) ? CITIES[e.city].name : e.city);
+
 /** null price means the source did not say: never show it as paid. */
 export const priceLabel = (e: { isFree: boolean; priceMin: number | null }) => {
 	if (e.isFree || e.priceMin === 0) return 'Free';

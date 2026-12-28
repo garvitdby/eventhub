@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer, real, index, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, real, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import type { Answers } from '../lib/quiz';
 
 export const events = sqliteTable(
@@ -126,3 +126,17 @@ export const profiles = sqliteTable('profiles', {
 	quizVersion: integer('quiz_version').notNull(),
 	updatedAt: integer('updated_at').notNull(),
 });
+
+export const rsvps = sqliteTable(
+	'rsvps',
+	{
+		userId: text('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		eventId: text('event_id').notNull(),
+		status: text('status', { enum: ['going', 'interested', 'saved'] }).notNull(),
+		createdAt: integer('created_at').notNull(),
+		updatedAt: integer('updated_at').notNull(),
+	},
+	(t) => [primaryKey({ columns: [t.userId, t.eventId] }), index('rsvps_event').on(t.eventId, t.status)],
+);

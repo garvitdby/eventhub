@@ -3,5 +3,6 @@ Disallow: /go/
 Disallow: /admin
 Disallow: /report/
 Disallow: /claim/
+Disallow: /ics/
 
 Sitemap: https://eventhub.garvitdubey.me/sitemap.xml

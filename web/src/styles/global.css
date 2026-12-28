@@ -516,6 +516,40 @@ main {
 	width: 100%;
 }
 
+.rsvp {
+	display: grid;
+	gap: 0.625rem;
+}
+
+.rsvp-options {
+	display: grid;
+	grid-template-columns: repeat(3, auto);
+	gap: 0.375rem;
+}
+
+.rsvp-options .button {
+	min-height: 2.75rem;
+	padding: 0 0.5rem;
+	font-size: 0.9375rem;
+}
+
+.button[aria-pressed='true'],
+.button[aria-pressed='true']:hover {
+	background: var(--ink);
+	color: var(--surface);
+}
+
+.rsvp-count {
+	margin: 0;
+	font-weight: 600;
+}
+
+.account-section summary {
+	padding: 0.5rem 0;
+	font-weight: 600;
+	cursor: pointer;
+}
+
 .fine {
 	margin: 0;
 	color: var(--muted);

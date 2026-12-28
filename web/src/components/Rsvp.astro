@@ -1,0 +1,43 @@
+---
+import { getRsvp, RSVPS, rsvpSummary, type Rsvp } from '../lib/rsvp';
+
+interface Props {
+	eventId: string;
+	path: string;
+	ended: boolean;
+}
+const { eventId, path, ended } = Astro.props;
+const user = Astro.locals.user;
+const [current, summary] = await Promise.all([user ? getRsvp(user.id, eventId) : undefined, ended ? '' : rsvpSummary(eventId)]);
+const LABELS: [Rsvp, string][] = [['going', 'Going'], ['interested', 'Interested'], ['saved', 'Save']];
+---
+
+{
+	ended ? (
+		current && (
+			<form method="post" action={`/rsvp/${eventId}`} class="rsvp" id="rsvp">
+				<p class="fine">You marked this as {RSVPS[current].toLowerCase()}.</p>
+				<button class="button" name="status" value="none">Remove from my events</button>
+			</form>
+		)
+	) : (
+		<div class="rsvp" id="rsvp">
+			{user ? (
+				<form method="post" action={`/rsvp/${eventId}`} class="rsvp-options" role="group" aria-label="Your plans for this event">
+					{LABELS.map(([status, label]) => (
+						<button class="button" name="status" value={current === status ? 'none' : status} aria-pressed={current === status ? 'true' : 'false'}>
+							{label}
+						</button>
+					))}
+				</form>
+			) : (
+				<a class="button" href={`/login?next=${encodeURIComponent(path)}`} rel="nofollow">Sign in to save or RSVP</a>
+			)}
+			{summary && <p class="rsvp-count">{summary}</p>}
+			<p class="fine">
+				{user && <>This keeps the event in <a href="/account">your account</a>. It doesn't book a ticket. </>}
+				<a href={`/ics/${eventId}`} rel="nofollow" download>Add to calendar</a>
+			</p>
+		</div>
+	)
+}

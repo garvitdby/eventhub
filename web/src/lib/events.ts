@@ -1,7 +1,7 @@
 import { and, asc, count, eq, gte, isNotNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { db, schema } from '../db';
 import type { CitySlug } from './site';
-import { istDayStart, nowSec, whenWindow, type When } from './time';
+import { DAY, istDayStart, nowSec, whenWindow, type When } from './time';
 
 const e = schema.events;
 export type Event = typeof e.$inferSelect;
@@ -18,6 +18,10 @@ function upcoming(now: number): SQL {
 		and(eq(e.hasTime, false), gte(sql`coalesce(${e.endsAt}, ${e.startsAt})`, istDayStart(now))),
 	)!;
 }
+
+/** Same rule as upcoming(), for one loaded event. */
+export const isOver = (ev: Event, now: number) =>
+	ev.status === 'archived' || (ev.hasTime ? (ev.endsAt ?? ev.startsAt + 10800) : istDayStart(ev.endsAt ?? ev.startsAt) + DAY) < now;
 
 function where(city: CitySlug, f: Filters, now: number) {
 	const c: SQL[] = [eq(e.city, city), eq(e.status, 'active'), upcoming(now)];
