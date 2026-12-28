@@ -5,10 +5,10 @@ export const SITE_KEY: string = import.meta.env.DEV ? '1x00000000000000000000AA'
 
 const MAX_BODY = 32_000;
 
-/** 5 requests a minute per IP and purpose. The IP is only a counter key; it is never stored. */
-export async function underLimit(request: Request, purpose: string) {
-	const ip = request.headers.get('cf-connecting-ip') ?? 'local';
-	return (await env.FORM_LIMIT.limit({ key: `${purpose}:${ip}` })).success;
+/** 5 requests a minute per purpose and user ID, or IP when signed out. The IP is only a counter key; it is never stored. */
+export async function underLimit(request: Request, purpose: string, userId?: string) {
+	const who = userId ?? request.headers.get('cf-connecting-ip') ?? 'local';
+	return (await env.FORM_LIMIT.limit({ key: `${purpose}:${who}` })).success;
 }
 
 async function human(token: unknown) {

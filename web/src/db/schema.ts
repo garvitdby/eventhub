@@ -1,4 +1,5 @@
 import { sqliteTable, text, integer, real, index, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import type { Answers } from '../lib/quiz';
 
 export const events = sqliteTable(
 	'events',
@@ -111,3 +112,17 @@ export const sessions = sqliteTable(
 	},
 	(t) => [index('sessions_user').on(t.userId), index('sessions_expires').on(t.expiresAt)],
 );
+
+// Quiz answers as option ids from lib/quiz.ts. Read by the recommender.
+export const profiles = sqliteTable('profiles', {
+	userId: text('user_id')
+		.primaryKey()
+		.references(() => users.id, { onDelete: 'cascade' }),
+	city: text('city').notNull(),
+	ageBand: text('age_band').notNull(),
+	intent: text('intent').notNull(), // friends | networking
+	interests: text('interests', { mode: 'json' }).$type<string[]>().notNull(), // event categories
+	answers: text('answers', { mode: 'json' }).$type<Answers>().notNull(), // the optional questions
+	quizVersion: integer('quiz_version').notNull(),
+	updatedAt: integer('updated_at').notNull(),
+});

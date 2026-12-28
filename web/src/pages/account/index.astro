@@ -1,5 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
+import { getProfile, toAnswers } from '../../lib/profile';
+import { QUIZ } from '../../lib/quiz';
 import { deleteUser } from '../../lib/session';
 import { longDate } from '../../lib/time';
 
@@ -17,17 +19,42 @@ if (Astro.request.method === 'POST') {
 	problem = 'Your account was not deleted. Tick the box to confirm.';
 	Astro.response.status = 422;
 }
+const profile = await getProfile(user.id);
+const answers = profile && toAnswers(profile);
+const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erased.' }[Astro.url.searchParams.get('profile') ?? ''];
 ---
 
 <Base title="Your account | EventHub" description="Your EventHub account." noindex>
 	<div class="page-head"><h1>Your account</h1></div>
 	{problem && <p class="notice error" role="alert">{problem}</p>}
+	{!problem && done && <p class="notice" role="status">{done}</p>}
 	<dl class="facts">
 		<div><dt>Name</dt><dd>{user.name}</dd></div>
 		<div><dt>Email</dt><dd>{user.email}</dd></div>
 		<div><dt>Joined</dt><dd>{longDate(user.createdAt)}</dd></div>
 	</dl>
 	<form method="post" action="/logout" class="actions"><button class="button" type="submit">Log out</button></form>
+
+	<section class="account-section">
+		<h2>Your profile</h2>
+		{
+			answers ? (
+				<>
+					<dl class="facts">
+						{QUIZ.filter(([id]) => answers[id]?.length).map(([id, q]) => (
+							<div><dt>{q.short}</dt><dd>{answers[id]!.map((o) => q.options[o]).filter(Boolean).join(', ')}</dd></div>
+						))}
+					</dl>
+					<p class="actions"><a class="button" href="/account/quiz">Edit profile</a></p>
+				</>
+			) : (
+				<>
+					<p>Answer ten quick questions about what you like. Only three are required.</p>
+					<p class="actions"><a class="button primary" href="/account/quiz">Set up your profile</a></p>
+				</>
+			)
+		}
+	</section>
 
 	<section class="account-section">
 		<h2>Your data</h2>

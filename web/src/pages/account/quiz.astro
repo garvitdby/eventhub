@@ -1,0 +1,78 @@
+---
+import Base from '../../layouts/Base.astro';
+import { underLimit } from '../../lib/guard';
+import { clearProfile, getProfile, saveProfile, toAnswers } from '../../lib/profile';
+import { QUIZ, readAnswers, type Answers, type QuizErrors } from '../../lib/quiz';
+
+const user = Astro.locals.user;
+if (!user) return Astro.redirect('/login?next=/account/quiz', 303);
+
+const profile = await getProfile(user.id);
+let answers: Answers = profile ? toAnswers(profile) : {};
+let errors: QuizErrors = {};
+let problem: string | undefined;
+
+if (Astro.request.method === 'POST') {
+	const form = await Astro.request.formData();
+	const action = form.get('action');
+	if (action !== 'save' && action !== 'clear') return new Response('Bad request', { status: 400 });
+	if (action === 'save') ({ answers, errors } = readAnswers((k) => form.getAll(k)));
+	if (!(await underLimit(Astro.request, 'quiz', user.id))) {
+		problem = 'Too many attempts. Wait a minute and try again.';
+		Astro.response.status = 429;
+	} else if (action === 'clear') {
+		await clearProfile(user.id);
+		return Astro.redirect('/account?profile=cleared', 303);
+	} else if (Object.keys(errors).length) {
+		problem = 'Some questions need an answer. They are marked below.';
+		Astro.response.status = 422;
+	} else {
+		await saveProfile(user.id, answers);
+		return Astro.redirect('/account?profile=saved', 303);
+	}
+}
+---
+
+<Base title="Your profile | EventHub" description="Tell EventHub what you like." noindex>
+	<div class="page-head">
+		<h1>Your profile</h1>
+		<p>Ten quick questions. Your answers will help us suggest events and people when those features open. Other users can't see them.</p>
+	</div>
+	<form method="post" action="/account/quiz" class="form quiz">
+		{problem && <p class="notice error" role="alert">{problem}</p>}
+		{
+			QUIZ.map(([id, q]) => (
+				<fieldset aria-describedby={errors[id] ? `${id}-error` : undefined}>
+					<legend>
+						{q.label} {!q.required && <span class="optional">{q.many ? 'Optional, pick any' : 'Optional'}</span>}
+					</legend>
+					<div class="choices">
+						{Object.entries(q.options).map(([value, label]) => (
+							<label class="choice">
+								<input type={q.many ? 'checkbox' : 'radio'} name={id} value={value} checked={answers[id]?.includes(value)} required={q.required} />
+								<span>{label}</span>
+							</label>
+						))}
+						{!q.required && !q.many && (
+							<label class="choice">
+								<input type="radio" name={id} value="" checked={!answers[id]} />
+								<span>Skip</span>
+							</label>
+						)}
+					</div>
+					{errors[id] && <p class="field-error" id={`${id}-error`}>{errors[id]}</p>}
+				</fieldset>
+			))
+		}
+		<button class="button primary" name="action" value="save">Save profile</button>
+	</form>
+	{
+		profile && (
+			<section class="account-section">
+				<h2>Clear your answers</h2>
+				<p>This erases your profile and keeps your account.</p>
+				<form method="post" action="/account/quiz"><button class="button" name="action" value="clear">Clear my answers</button></form>
+			</section>
+		)
+	}
+</Base>
