@@ -1,0 +1,45 @@
+---
+import { myGroup } from '../lib/groups';
+import { getProfile } from '../lib/profile';
+import { getRsvp } from '../lib/rsvp';
+import { personKey, suspension } from '../lib/safety';
+
+interface Props {
+	eventId: string;
+	ended: boolean;
+}
+const { eventId, ended } = Astro.props;
+const user = Astro.locals.user;
+const group = user && (await myGroup(user, eventId));
+const open = !!user && !group && !ended;
+const [rsvp, profile, suspended] = open
+	? await Promise.all([getRsvp(user.id, eventId), getProfile(user.id), personKey(user).then(suspension)])
+	: [];
+const quizUrl = '/account/quiz';
+---
+
+{
+	group ? (
+		<div class="rsvp" id="group">
+			<p class="rsvp-count">{group.others.length ? `Your group has ${group.others.length + 1} people` : "You're first in your group"}</p>
+			<a class="button" href={`/group/${eventId}`}>Open your group</a>
+		</div>
+	) : open && !suspended ? (
+		<div class="rsvp" id="group">
+			{rsvp !== 'going' ? (
+				<p class="fine">Want company? Choose Going, then we can find you a group.</p>
+			) : !profile ? (
+				<p class="fine">Want company? <a href={quizUrl}>Answer a few questions</a> and we can find you a group.</p>
+			) : (
+				<form method="post" action={`/group/${eventId}`} class="rsvp">
+					<div class="field">
+						<label for="group-name">Name your group will see</label>
+						<input id="group-name" name="name" required maxlength="30" value={user!.name.split(/\s+/)[0].slice(0, 30)} autocomplete="off" aria-describedby="group-hint" />
+					</div>
+					<button class="button" name="action" value="join">Find me a group</button>
+					<p class="fine" id="group-hint">Up to 6 people going to this event. They see this name and the interests you share, nothing else.</p>
+				</form>
+			)}
+		</div>
+	) : null
+}

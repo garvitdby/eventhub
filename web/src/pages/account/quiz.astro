@@ -1,5 +1,6 @@
 ---
 import Base from '../../layouts/Base.astro';
+import { leaveAllGroups } from '../../lib/groups';
 import { underLimit } from '../../lib/guard';
 import { clearProfile, getProfile, saveProfile, toAnswers } from '../../lib/profile';
 import { QUIZ, readAnswers, type Answers, type QuizErrors } from '../../lib/quiz';
@@ -21,6 +22,7 @@ if (Astro.request.method === 'POST') {
 		problem = 'Too many attempts. Wait a minute and try again.';
 		Astro.response.status = 429;
 	} else if (action === 'clear') {
+		await leaveAllGroups(user.id);
 		await clearProfile(user.id);
 		return Astro.redirect('/account?profile=cleared', 303);
 	} else if (Object.keys(errors).length) {
@@ -36,7 +38,7 @@ if (Astro.request.method === 'POST') {
 <Base title="Your profile | EventHub" description="Tell EventHub what you like." noindex>
 	<div class="page-head">
 		<h1>Your profile</h1>
-		<p>Ten quick questions. We use your answers to pick events for you, and later to suggest people to go with. Other users can't see them.</p>
+		<p>Ten quick questions. We use your answers to pick events for you, and to find you a group for an event if you ask for one. Other users can't see them, except interests you share with people in your group.</p>
 	</div>
 	<form method="post" action="/account/quiz" class="form quiz">
 		{problem && <p class="notice error" role="alert">{problem}</p>}
@@ -70,7 +72,7 @@ if (Astro.request.method === 'POST') {
 		profile && (
 			<section class="account-section">
 				<h2>Clear your answers</h2>
-				<p>This erases your profile and keeps your account.</p>
+				<p>This erases your profile and takes you out of your groups. It keeps your account.</p>
 				<form method="post" action="/account/quiz"><button class="button" name="action" value="clear">Clear my answers</button></form>
 			</section>
 		)

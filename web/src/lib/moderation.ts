@@ -1,6 +1,7 @@
 import { and, asc, count, desc, eq, gte, inArray, isNotNull, lt, ne, notExists, or, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
 import type { Event } from './events';
+import { peopleQueue } from './safety';
 import { buildEvent, validate, type Fields } from './submission';
 import { DAY, istDayStart, nowSec } from './time';
 
@@ -35,19 +36,21 @@ async function clash(id: string, dedupeKey: string, except?: string) {
 
 export async function queue() {
 	const d = db();
-	const [subs, reps, cls, [s], [r], [c]] = await Promise.all([
+	const [subs, reps, cls, [s], [r], [c], people] = await Promise.all([
 		d.select().from(submissions).where(eq(submissions.status, 'pending')).orderBy(asc(submissions.createdAt)).limit(QUEUE),
 		d.select().from(reports).where(eq(reports.status, 'pending')).orderBy(asc(reports.createdAt)).limit(QUEUE),
 		d.select().from(claims).where(eq(claims.status, 'pending')).orderBy(asc(claims.createdAt)).limit(QUEUE),
 		d.select({ n: count() }).from(submissions).where(eq(submissions.status, 'pending')),
 		d.select({ n: count() }).from(reports).where(eq(reports.status, 'pending')),
 		d.select({ n: count() }).from(claims).where(eq(claims.status, 'pending')),
+		peopleQueue(QUEUE),
 	]);
 	const ids = [...new Set([...reps, ...cls].map((x) => x.eventId))];
 	// D1 allows 100 bound parameters; two full queues can reach exactly that.
 	const evs = ids.length ? await d.select().from(events).where(inArray(events.id, ids)) : [];
 	const byId = new Map<string, Event>(evs.map((e) => [e.id, e]));
 	return {
+		people,
 		totals: { submissions: s.n, reports: r.n, claims: c.n },
 		submissions: await Promise.all(
 			subs.map(async (row) => {

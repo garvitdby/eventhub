@@ -140,3 +140,73 @@ export const rsvps = sqliteTable(
 	},
 	(t) => [primaryKey({ columns: [t.userId, t.eventId] }), index('rsvps_event').on(t.eventId, t.status)],
 );
+
+// Groups of people going to the same event. Called "groups" on the site.
+export const pods = sqliteTable(
+	'pods',
+	{
+		id: text('id').primaryKey(),
+		eventId: text('event_id').notNull(),
+		intent: text('intent').notNull(), // friends | networking
+		createdAt: integer('created_at').notNull(),
+	},
+	(t) => [index('pods_event').on(t.eventId, t.intent)],
+);
+
+export const podMembers = sqliteTable(
+	'pod_members',
+	{
+		id: text('id').primaryKey(), // names a member in forms, so user ids stay private
+		podId: text('pod_id')
+			.notNull()
+			.references(() => pods.id, { onDelete: 'cascade' }),
+		eventId: text('event_id').notNull(),
+		userId: text('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		personKey: text('person_key').notNull(), // see personKey() in lib/safety.ts
+		name: text('name').notNull(), // chosen by the member
+		joinedAt: integer('joined_at').notNull(),
+	},
+	(t) => [uniqueIndex('pod_members_once').on(t.userId, t.eventId), index('pod_members_pod').on(t.podId), index('pod_members_event').on(t.eventId), index('pod_members_person').on(t.personKey)],
+);
+
+// Blocks, reports and suspensions use the person key, so a new account doesn't escape them.
+export const blocks = sqliteTable(
+	'blocks',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		blockerId: text('blocker_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		blockedKey: text('blocked_key').notNull(),
+		name: text('name').notNull(), // as the blocker saw it, for their unblock list
+		createdAt: integer('created_at').notNull(),
+	},
+	(t) => [uniqueIndex('blocks_once').on(t.blockerId, t.blockedKey), index('blocks_blocked').on(t.blockedKey)],
+);
+
+export const userReports = sqliteTable(
+	'user_reports',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		reporterId: text('reporter_id').references(() => users.id, { onDelete: 'set null' }),
+		reportedKey: text('reported_key'), // key, name and note are erased once decided
+		name: text('name'),
+		eventId: text('event_id').notNull(),
+		reason: text('reason').notNull(),
+		note: text('note'),
+		status: text('status').notNull().default('pending'),
+		createdAt: integer('created_at').notNull(),
+		decidedAt: integer('decided_at'),
+	},
+	(t) => [index('user_reports_status').on(t.status, t.createdAt), uniqueIndex('user_reports_once').on(t.reporterId, t.reportedKey, t.eventId)],
+);
+
+export const suspensions = sqliteTable('suspensions', {
+	id: integer('id').primaryKey({ autoIncrement: true }),
+	personKey: text('person_key').notNull().unique(),
+	name: text('name').notNull(),
+	reason: text('reason').notNull(),
+	createdAt: integer('created_at').notNull(),
+});

@@ -2,9 +2,11 @@ import type { AstroCookies } from 'astro';
 import { and, eq, gt, lte } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { randomToken, type Flow, type GoogleUser } from './google';
+import { allGroups, dropEmptyPods } from './groups';
 import { claimsBy, eraseClaimsBy } from './moderation';
 import { getProfile, toAnswers } from './profile';
 import { allRsvps } from './rsvp';
+import { blocksBy, personKey, reportsBy, sha256Hex as hash, suspension } from './safety';
 import { DAY, nowSec } from './time';
 
 const { users, sessions } = schema;
@@ -15,9 +17,6 @@ const SESSION = '__Host-eh_session';
 const FLOW = '__Host-eh_oauth';
 const LIFETIME = 30 * DAY;
 const base = { httpOnly: true, secure: true, sameSite: 'lax', path: '/' } as const;
-
-const hash = async (token: string) =>
-	[...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 export const setFlow = (cookies: AstroCookies, flow: Flow) => cookies.set(FLOW, flow, { ...base, maxAge: 600 });
 
@@ -69,12 +68,18 @@ export async function signOut(cookies: AstroCookies) {
 /** Everything stored about a user, for the download. */
 export async function exportUser(user: User) {
 	const iso = (t: number) => new Date(t * 1000).toISOString();
-	const [profile, rsvps, claims] = await Promise.all([getProfile(user.id), allRsvps(user.id), claimsBy(user.email)]);
+	const [profile, rsvps, claims, groups, blocked, reports, suspended] = await Promise.all([
+		getProfile(user.id), allRsvps(user.id), claimsBy(user.email), allGroups(user.id), blocksBy(user.id), reportsBy(user.id), personKey(user).then(suspension),
+	]);
 	const rows = await db().select({ createdAt: sessions.createdAt, expiresAt: sessions.expiresAt }).from(sessions).where(eq(sessions.userId, user.id));
 	return {
 		account: { id: user.id, googleId: user.googleSub, email: user.email, name: user.name, createdAt: iso(user.createdAt), consentedAt: iso(user.consentedAt) },
 		profile: profile ? { answers: toAnswers(profile), quizVersion: profile.quizVersion, updatedAt: iso(profile.updatedAt) } : null,
 		events: rsvps.map((r) => ({ ...r, createdAt: iso(r.createdAt), updatedAt: iso(r.updatedAt) })),
+		groups: groups.map((g) => ({ ...g, joinedAt: iso(g.joinedAt) })),
+		blocked: blocked.map((b) => ({ name: b.name, createdAt: iso(b.createdAt) })),
+		reportsMade: reports.map((r) => ({ ...r, createdAt: iso(r.createdAt) })),
+		suspension: suspended ? { reason: suspended.reason, createdAt: iso(suspended.createdAt) } : null,
 		claims: claims.map(({ claim: c, event }) => ({
 			eventId: c.eventId, title: event?.title ?? null, name: c.name, email: c.email, request: c.request, note: c.note, status: c.status,
 			createdAt: iso(c.createdAt), decidedAt: c.decidedAt && iso(c.decidedAt),
@@ -83,9 +88,9 @@ export async function exportUser(user: User) {
 	};
 }
 
-/** Delete the account and any claims made with its email. Sessions, the profile and RSVPs go with it through their foreign keys. */
+/** Delete the account and any claims made with its email. Sessions, the profile, RSVPs, groups and blocks go with it through their foreign keys. */
 export async function deleteUser(cookies: AstroCookies, user: User) {
 	const d = db();
-	await d.batch([...eraseClaimsBy(user.email), d.delete(users).where(eq(users.id, user.id))]);
+	await d.batch([...eraseClaimsBy(user.email), d.delete(users).where(eq(users.id, user.id)), dropEmptyPods()]);
 	cookies.delete(SESSION, base);
 }

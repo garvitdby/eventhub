@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
 import EventRow from '../../components/EventRow.astro';
+import Group from '../../components/Group.astro';
 import Rsvp from '../../components/Rsvp.astro';
 import { getEvent, isOver, related } from '../../lib/events';
 import { CATEGORIES, CITIES, eventPath, isCity, placeName, priceLabel, sourceName } from '../../lib/site';
@@ -102,6 +103,7 @@ Astro.response.headers.set('Cache-Control', 'private, no-cache'); // shows the v
 			}
 			<p class="fine">Opens the listing on {source}. EventHub doesn't sell tickets; check the details there before you go.</p>
 			<Rsvp eventId={ev.id} path={path} ended={archived} />
+			<Group eventId={ev.id} ended={archived} />
 			<p class="fine"><a href={`/report/${ev.id}`} rel="nofollow">Report wrong info</a> · <a href={`/claim/${ev.id}`} rel="nofollow">Is this your event?</a></p>
 		</aside>
 	</article>

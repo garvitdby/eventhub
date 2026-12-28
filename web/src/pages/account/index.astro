@@ -2,12 +2,14 @@
 import EventRow from '../../components/EventRow.astro';
 import Base from '../../layouts/Base.astro';
 import { isOver } from '../../lib/events';
+import { groupsOf } from '../../lib/groups';
 import { CLAIM_REQUESTS, claimsBy } from '../../lib/moderation';
 import { getProfile, toAnswers } from '../../lib/profile';
 import { QUIZ } from '../../lib/quiz';
 import { eventPath } from '../../lib/site';
 import { deleteUser } from '../../lib/session';
 import { myEvents, RSVPS } from '../../lib/rsvp';
+import { blocksBy, unblock } from '../../lib/safety';
 import { longDate, nowSec } from '../../lib/time';
 
 const user = Astro.locals.user;
@@ -16,6 +18,10 @@ if (!user) return Astro.redirect('/login?next=/account', 303);
 let problem: string | undefined;
 if (Astro.request.method === 'POST') {
 	const form = await Astro.request.formData();
+	if (form.get('action') === 'unblock') {
+		await unblock(user.id, Number(form.get('id')));
+		return Astro.redirect('/account#blocked', 303);
+	}
 	if (form.get('action') !== 'delete') return new Response('Bad request', { status: 400 });
 	if (form.get('confirm') === 'on') {
 		await deleteUser(Astro.cookies, user);
@@ -24,7 +30,7 @@ if (Astro.request.method === 'POST') {
 	problem = 'Your account was not deleted. Tick the box to confirm.';
 	Astro.response.status = 422;
 }
-const [profile, mine, claims] = await Promise.all([getProfile(user.id), myEvents(user.id), claimsBy(user.email)]);
+const [profile, mine, claims, groups, blocked] = await Promise.all([getProfile(user.id), myEvents(user.id), claimsBy(user.email), groupsOf(user.id), blocksBy(user.id)]);
 const now = nowSec();
 const past = mine.filter((m) => isOver(m.event, now));
 const coming = mine.filter((m) => !past.includes(m)).reverse();
@@ -61,6 +67,38 @@ const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erase
 			)
 		}
 	</section>
+
+	{
+		groups.length > 0 && (
+			<section class="account-section">
+				<h2>Your groups</h2>
+				<ul class="claims">
+					{groups.map((g) => (
+						<li><a href={`/group/${g.event.id}`}>{g.event.title}</a><span class="fine">{longDate(g.event.startsAt)}. You appear as {g.name}.</span></li>
+					))}
+				</ul>
+			</section>
+		)
+	}
+
+	{
+		blocked.length > 0 && (
+			<section class="account-section" id="blocked">
+				<h2>People you blocked</h2>
+				<ul class="claims">
+					{blocked.map((b) => (
+						<li>
+							<span>{b.name}, blocked {longDate(b.createdAt)}</span>
+							<form method="post" action="/account">
+								<input type="hidden" name="id" value={b.id} />
+								<button class="button" name="action" value="unblock">Unblock<span class="sr-only"> {b.name}</span></button>
+							</form>
+						</li>
+					))}
+				</ul>
+			</section>
+		)
+	}
 
 	{
 		claims.length > 0 && (
@@ -111,7 +149,7 @@ const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erase
 		<form method="post" action="/account" class="form">
 			<label class="check">
 				<input type="checkbox" name="confirm" required />
-				<span>Erase my account, profile, saved events and event claims, and sign me out everywhere. This can't be undone.</span>
+				<span>Erase my account, profile, saved events, groups and event claims, and sign me out everywhere. This can't be undone.</span>
 			</label>
 			<button class="button" name="action" value="delete">Delete account</button>
 		</form>

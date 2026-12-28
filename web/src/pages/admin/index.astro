@@ -3,6 +3,7 @@ import Base from '../../layouts/Base.astro';
 import Decide from '../../components/Decide.astro';
 import { signOut } from '../../lib/session';
 import { CLAIM_REQUESTS, decideClaim, decideReport, decideSubmission, queue, REPORT_REASONS } from '../../lib/moderation';
+import { decidePerson, liftSuspension, PERSON_REASONS } from '../../lib/safety';
 import { CATEGORIES, CITIES, eventPath, isCity, priceLabel, sourceName } from '../../lib/site';
 import { clock, longDate } from '../../lib/time';
 
@@ -17,7 +18,7 @@ if (Astro.request.method === 'POST') {
 		return Astro.redirect('/admin/login', 303);
 	}
 	const id = Number(form.get('id'));
-	const decide = { submission: decideSubmission, report: decideReport, claim: decideClaim }[String(form.get('kind'))];
+	const decide = { submission: decideSubmission, report: decideReport, claim: decideClaim, person: decidePerson, suspension: liftSuspension }[String(form.get('kind'))];
 	if (!decide || !Number.isInteger(id) || (action !== 'approve' && action !== 'reject')) return new Response('Bad request', { status: 400 });
 	result = await decide(id, action === 'approve');
 	if ('goto' in result && result.goto) return Astro.redirect(result.goto, 303);
@@ -29,7 +30,7 @@ const cityName = (c: string) => (isCity(c) ? CITIES[c].name : c);
 <Base title="Moderation | EventHub" description="Moderation queue" noindex>
 	<div class="page-head">
 		<h1>Moderation</h1>
-		<p>{q.totals.submissions} submissions, {q.totals.reports} reports and {q.totals.claims} claims waiting.</p>
+		<p>{q.totals.submissions} submissions, {q.totals.reports} event reports, {q.people.total} people reports and {q.totals.claims} claims waiting.</p>
 	</div>
 	{
 		result && (
@@ -39,6 +40,35 @@ const cityName = (c: string) => (isCity(c) ? CITIES[c].name : c);
 			</p>
 		)
 	}
+
+	<section class="queue">
+		<h2>Reports about people</h2>
+		{q.people.reports.length === 0 && <p class="fine">Nothing waiting.</p>}
+		{q.people.reports.map(({ report: r, event }) => (
+			<article class="card">
+				<h3>{PERSON_REASONS[r.reason] ?? r.reason}: {r.name}</h3>
+				<p>In a group for {event ? <a href={eventPath(event)}>{event.title}</a> : 'a deleted event'}, {longDate(r.createdAt)}</p>
+				{r.note && <p class="card-text">{r.note}</p>}
+				<Decide kind="person" id={r.id} yes="Suspend" no="Dismiss" />
+			</article>
+		))}
+		{q.people.suspended.length > 0 && (
+			<details>
+				<summary>Suspended ({q.people.suspended.length})</summary>
+				{q.people.suspended.map((s) => (
+					<article class="card">
+						<h3>{s.name}</h3>
+						<p>{PERSON_REASONS[s.reason] ?? s.reason}, {longDate(s.createdAt)}</p>
+						<form method="post" action="/admin" class="actions">
+							<input type="hidden" name="kind" value="suspension" />
+							<input type="hidden" name="id" value={s.id} />
+							<button class="button" name="action" value="approve">Lift suspension<span class="sr-only"> of {s.name}</span></button>
+						</form>
+					</article>
+				))}
+			</details>
+		)}
+	</section>
 
 	<section class="queue">
 		<h2>Submissions</h2>
@@ -69,7 +99,7 @@ const cityName = (c: string) => (isCity(c) ? CITIES[c].name : c);
 	</section>
 
 	<section class="queue">
-		<h2>Reports</h2>
+		<h2>Reports about events</h2>
 		{q.reports.length === 0 && <p class="fine">Nothing waiting.</p>}
 		{q.reports.map((r) => (
 			<article class="card">

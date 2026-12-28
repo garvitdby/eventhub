@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { getEvent, isOver } from '../../lib/events';
+import { leaveGroup } from '../../lib/groups';
 import { underLimit } from '../../lib/guard';
 import { isRsvp, removeRsvp, setRsvp } from '../../lib/rsvp';
 import { eventPath } from '../../lib/site';
@@ -16,6 +17,8 @@ export const POST: APIRoute = async ({ params, request, locals, redirect }) => {
 	if (status !== 'none' && !isRsvp(status)) return new Response('Bad request', { status: 400 });
 	// Counted per event, so saving several events in a row is fine.
 	if (!(await underLimit(request, `rsvp:${ev.id}`, user.id))) return new Response('Too many changes. Wait a minute, then go back and try again.', { status: 429 });
+	// Groups are only for people who are going.
+	if (status !== 'going') await leaveGroup(user.id, ev.id);
 	if (status === 'none') await removeRsvp(user.id, ev.id);
 	else if (!isOver(ev, nowSec())) await setRsvp(user.id, ev.id, status);
 	return redirect(`${eventPath(ev)}#rsvp`, 303);

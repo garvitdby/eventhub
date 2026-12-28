@@ -1,0 +1,116 @@
+---
+import Base from '../../layouts/Base.astro';
+import { getEvent, isOver } from '../../lib/events';
+import { joinGroup, leaveGroup, myGroup } from '../../lib/groups';
+import { textField, underLimit } from '../../lib/guard';
+import { cleanName } from '../../lib/match';
+import { getProfile } from '../../lib/profile';
+import { getRsvp } from '../../lib/rsvp';
+import { block, PERSON_REASONS, report } from '../../lib/safety';
+import { CATEGORIES, eventPath } from '../../lib/site';
+import { longDate, nowSec } from '../../lib/time';
+
+const id = Astro.params.id ?? '';
+const ev = /^[a-f0-9]{8,32}$/.test(id) ? await getEvent(id) : undefined;
+if (!ev) return new Response(null, { status: 404 });
+const here = `/group/${ev.id}`;
+const back = `${eventPath(ev)}#group`;
+const user = Astro.locals.user;
+if (!user) return Astro.redirect(`/login?next=${encodeURIComponent(here)}`, 303);
+
+let problem: string | undefined;
+let group = await myGroup(user, ev.id);
+if (Astro.request.method === 'POST') {
+	const form = await Astro.request.formData();
+	const action = form.get('action');
+	// Leaving is never refused.
+	if (action === 'leave') {
+		await leaveGroup(user.id, ev.id);
+		return Astro.redirect(back, 303);
+	}
+	if (!(await underLimit(Astro.request, 'group', user.id))) {
+		problem = 'Too many attempts. Wait a minute and try again.';
+		Astro.response.status = 429;
+	} else if (action === 'join') {
+		if (group) return Astro.redirect(here, 303);
+		const [profile, rsvp] = await Promise.all([getProfile(user.id), getRsvp(user.id, ev.id)]);
+		if (!profile || rsvp !== 'going' || ev.status !== 'active' || isOver(ev, nowSec())) return Astro.redirect(back, 303);
+		const name = cleanName(form.get('name'));
+		if (name) return Astro.redirect((await joinGroup(user, profile, ev.id, name)) === 'joined' ? here : back, 303);
+		problem = 'Use a name of up to 30 characters, without links, emails or phone numbers.';
+		Astro.response.status = 422;
+	} else if (action === 'block' || action === 'report') {
+		const person = group?.others.find((m) => m.id === form.get('member'));
+		if (!person) return Astro.redirect(here, 303);
+		if (action === 'report') {
+			const reason = textField(form, 'reason', 20);
+			if (!Object.hasOwn(PERSON_REASONS, reason)) return new Response('Bad request', { status: 400 });
+			await report(user.id, person, ev.id, reason, textField(form, 'note', 500));
+		}
+		if (action === 'block' || form.get('block') === 'on') await block(user.id, person);
+		return Astro.redirect(`${here}?done=${action}`, 303);
+	} else return new Response('Bad request', { status: 400 });
+}
+if (!group && !problem) return Astro.redirect(back, 303);
+const done = { block: "Blocked. You won't see each other in groups.", report: 'Thanks. A moderator will look at your report.' }[Astro.url.searchParams.get('done') ?? ''];
+---
+
+<Base title="Your group | EventHub" description="Your group for an event." noindex>
+	<div class="page-head">
+		<h1>Your group</h1>
+		<p>For <a href={eventPath(ev)}>{ev.title}</a>, {longDate(ev.startsAt)}.</p>
+	</div>
+	{problem && <p class="notice error" role="alert">{problem}</p>}
+	{!problem && done && <p class="notice" role="status">{done}</p>}
+	{!group && <p><a class="button" href={back}>Back to the event</a></p>}
+	{
+		group && (
+			<>
+				<section class="queue">
+					<h2>{group.others.length ? `${group.others.length + 1} people` : "You're the first one here"}</h2>
+					{group.others.length === 0 && <p>We'll add people here as they join. Check back closer to the event.</p>}
+					{group.others.map((m) => (
+						<article class="card">
+							<h3>{m.name}</h3>
+							{m.shared.length > 0 && <p>You both like {m.shared.map((c) => CATEGORIES[c]).filter(Boolean).join(', ')}</p>}
+							<details>
+								<summary>Block or report<span class="sr-only"> {m.name}</span></summary>
+								<form method="post" action={here} class="actions">
+									<input type="hidden" name="member" value={m.id} />
+									<button class="button" name="action" value="block">Block {m.name}</button>
+								</form>
+								<p class="fine">You won't see each other, or be put in a group together again.</p>
+								<form method="post" action={here} class="form group-report">
+									<input type="hidden" name="member" value={m.id} />
+									<div class="field">
+										<label for={`reason-${m.id}`}>What's wrong?</label>
+										<select id={`reason-${m.id}`} name="reason" required>
+											<option value="">Choose a reason</option>
+											{Object.entries(PERSON_REASONS).map(([value, label]) => <option value={value}>{label}</option>)}
+										</select>
+									</div>
+									<div class="field">
+										<label for={`note-${m.id}`}>Details (optional)</label>
+										<textarea id={`note-${m.id}`} name="note" rows="3" maxlength="500" />
+									</div>
+									<label class="check"><input type="checkbox" name="block" checked /><span>Also block {m.name}</span></label>
+									<button class="button" name="action" value="report">Report {m.name}</button>
+								</form>
+							</details>
+						</article>
+					))}
+					<p class="card">You appear as <strong>{group.name}</strong>.</p>
+				</section>
+				<section class="account-section">
+					<h2>Before you meet</h2>
+					<p>We don't check who people are. Meet at the venue, tell a friend where you'll be, and don't send anyone money. In an emergency in India, call 112.</p>
+				</section>
+				<section class="account-section">
+					<h2>Leave this group</h2>
+					<p>You'll still be marked as going.</p>
+					<form method="post" action={here}><button class="button" name="action" value="leave">Leave group</button></form>
+				</section>
+			</>
+		)
+	}
+</Base>
