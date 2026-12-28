@@ -2,8 +2,10 @@
 import EventRow from '../../components/EventRow.astro';
 import Base from '../../layouts/Base.astro';
 import { isOver } from '../../lib/events';
+import { CLAIM_REQUESTS, claimsBy } from '../../lib/moderation';
 import { getProfile, toAnswers } from '../../lib/profile';
 import { QUIZ } from '../../lib/quiz';
+import { eventPath } from '../../lib/site';
 import { deleteUser } from '../../lib/session';
 import { myEvents, RSVPS } from '../../lib/rsvp';
 import { longDate, nowSec } from '../../lib/time';
@@ -22,7 +24,7 @@ if (Astro.request.method === 'POST') {
 	problem = 'Your account was not deleted. Tick the box to confirm.';
 	Astro.response.status = 422;
 }
-const [profile, mine] = await Promise.all([getProfile(user.id), myEvents(user.id)]);
+const [profile, mine, claims] = await Promise.all([getProfile(user.id), myEvents(user.id), claimsBy(user.email)]);
 const now = nowSec();
 const past = mine.filter((m) => isOver(m.event, now));
 const coming = mine.filter((m) => !past.includes(m)).reverse();
@@ -60,6 +62,23 @@ const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erase
 		}
 	</section>
 
+	{
+		claims.length > 0 && (
+			<section class="account-section">
+				<h2>Events you organize</h2>
+				<p>Claims made with {user.email}.</p>
+				<ul class="claims">
+					{claims.map(({ claim, event }) => (
+						<li>
+							{event && event.status !== 'hidden' ? <a href={eventPath(event)}>{event.title}</a> : (event?.title ?? 'Event no longer listed')}
+							<span class="fine">{claim.status === 'approved' ? 'Claimed' : `Waiting for review: ${CLAIM_REQUESTS[claim.request]?.toLowerCase() ?? 'claim'}`}</span>
+						</li>
+					))}
+				</ul>
+			</section>
+		)
+	}
+
 	<section class="account-section">
 		<h2>Your profile</h2>
 		{
@@ -84,7 +103,7 @@ const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erase
 	<section class="account-section">
 		<h2>Your data</h2>
 		<p><a href="/account/export" download>Download your data</a> as a JSON file.</p>
-		<p>Event claims are stored separately. <a href="/delete-data">Delete a claim</a> with its code.</p>
+		<p>To delete one event claim and keep your account, <a href="/delete-data">use its code</a>.</p>
 	</section>
 
 	<section class="account-section">
@@ -92,7 +111,7 @@ const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erase
 		<form method="post" action="/account" class="form">
 			<label class="check">
 				<input type="checkbox" name="confirm" required />
-				<span>Erase my account and sign me out everywhere. This can't be undone.</span>
+				<span>Erase my account, profile, saved events and event claims, and sign me out everywhere. This can't be undone.</span>
 			</label>
 			<button class="button" name="action" value="delete">Delete account</button>
 		</form>

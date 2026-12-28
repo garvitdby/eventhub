@@ -2,6 +2,7 @@ import type { AstroCookies } from 'astro';
 import { and, eq, gt, lte } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { randomToken, type Flow, type GoogleUser } from './google';
+import { claimsBy, eraseClaimsBy } from './moderation';
 import { getProfile, toAnswers } from './profile';
 import { allRsvps } from './rsvp';
 import { DAY, nowSec } from './time';
@@ -68,18 +69,23 @@ export async function signOut(cookies: AstroCookies) {
 /** Everything stored about a user, for the download. */
 export async function exportUser(user: User) {
 	const iso = (t: number) => new Date(t * 1000).toISOString();
-	const [profile, rsvps] = await Promise.all([getProfile(user.id), allRsvps(user.id)]);
+	const [profile, rsvps, claims] = await Promise.all([getProfile(user.id), allRsvps(user.id), claimsBy(user.email)]);
 	const rows = await db().select({ createdAt: sessions.createdAt, expiresAt: sessions.expiresAt }).from(sessions).where(eq(sessions.userId, user.id));
 	return {
 		account: { id: user.id, googleId: user.googleSub, email: user.email, name: user.name, createdAt: iso(user.createdAt), consentedAt: iso(user.consentedAt) },
 		profile: profile ? { answers: toAnswers(profile), quizVersion: profile.quizVersion, updatedAt: iso(profile.updatedAt) } : null,
 		events: rsvps.map((r) => ({ ...r, createdAt: iso(r.createdAt), updatedAt: iso(r.updatedAt) })),
+		claims: claims.map(({ claim: c, event }) => ({
+			eventId: c.eventId, title: event?.title ?? null, name: c.name, email: c.email, request: c.request, note: c.note, status: c.status,
+			createdAt: iso(c.createdAt), decidedAt: c.decidedAt && iso(c.decidedAt),
+		})),
 		sessions: rows.map((s) => ({ signedInAt: iso(s.createdAt), expiresAt: iso(s.expiresAt) })),
 	};
 }
 
-/** Delete the account. Sessions, the profile and RSVPs go with it through their foreign keys. */
+/** Delete the account and any claims made with its email. Sessions, the profile and RSVPs go with it through their foreign keys. */
 export async function deleteUser(cookies: AstroCookies, user: User) {
-	await db().delete(users).where(eq(users.id, user.id));
+	const d = db();
+	await d.batch([...eraseClaimsBy(user.email), d.delete(users).where(eq(users.id, user.id))]);
 	cookies.delete(SESSION, base);
 }

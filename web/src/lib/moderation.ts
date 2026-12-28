@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gte, inArray, isNotNull, lt, ne, notExists, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, lt, ne, notExists, or, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
 import type { Event } from './events';
 import { buildEvent, validate, type Fields } from './submission';
@@ -128,7 +128,7 @@ export async function eraseClaim(email: string, code: string): Promise<boolean> 
 	const [row] = await d
 		.select({ id: claims.id, eventId: claims.eventId })
 		.from(claims)
-		.where(and(eq(claims.code, code), eq(sql`lower(${claims.email})`, email.toLowerCase())))
+		.where(and(eq(claims.code, code), claimEmail(email)))
 		.limit(1);
 	if (!row) return false;
 	const stillClaimed = d
@@ -140,6 +140,31 @@ export async function eraseClaim(email: string, code: string): Promise<boolean> 
 		d.update(events).set({ claimedAt: null }).where(and(eq(events.id, row.eventId), notExists(stillClaimed))),
 	]);
 	return true;
+}
+
+const claimEmail = (email: string) => eq(sql`lower(${claims.email})`, email.toLowerCase());
+
+/** Claims made with this email, newest first. Only pass an email Google has verified. */
+export const claimsBy = (email: string) =>
+	db()
+		.select({ claim: claims, event: events })
+		.from(claims)
+		.leftJoin(events, eq(events.id, claims.eventId))
+		.where(claimEmail(email))
+		.orderBy(desc(claims.createdAt));
+
+/** Statements that erase every claim made with this email. An event stays claimed if someone else also holds it. */
+export function eraseClaimsBy(email: string) {
+	const d = db();
+	const theirs = d.select({ id: claims.eventId }).from(claims).where(claimEmail(email));
+	const otherHolder = d
+		.select({ id: claims.id })
+		.from(claims)
+		.where(and(eq(claims.eventId, events.id), eq(claims.status, 'approved'), ne(sql`lower(${claims.email})`, email.toLowerCase())));
+	return [
+		d.update(events).set({ claimedAt: null }).where(and(inArray(events.id, theirs), notExists(otherHolder))),
+		d.delete(claims).where(claimEmail(email)),
+	] as const;
 }
 
 export async function setHidden(ev: Event, hidden: boolean) {
