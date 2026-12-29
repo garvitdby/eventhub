@@ -85,7 +85,7 @@ def test_normalize_new_cities():
 
 def test_cities_match_the_site():
     site = (MIGRATIONS.parent / "src" / "lib" / "site.ts").read_text(encoding="utf-8")
-    block = site.split("export const CITIES = {")[1].split("} as const")[0]
+    block = site.split("const cities = {")[1].split("} satisfies")[0]
     slugs = set(re.findall(r"^\s*'?([a-z-]+)'?: \{", block, re.M))
     assert slugs == set(CITY_ALIASES) == {p.city for p in PAGES}
 

@@ -1,11 +1,20 @@
-export const CITIES = {
-	'delhi-ncr': { name: 'Delhi NCR', region: 'Delhi', areas: ['Delhi', 'Gurugram', 'Noida'] },
-	bengaluru: { name: 'Bengaluru', region: 'Karnataka', areas: [] as string[] },
-	mumbai: { name: 'Mumbai', region: 'Maharashtra', areas: [] as string[] },
-	hyderabad: { name: 'Hyderabad', region: 'Telangana', areas: [] as string[] },
-} as const;
+interface City {
+	name: string;
+	region: string;
+	areas: readonly string[];
+	/** Public Telegram channel without the @. None = no daily post and no link. */
+	telegram?: string;
+}
 
-export type CitySlug = keyof typeof CITIES;
+const cities = {
+	'delhi-ncr': { name: 'Delhi NCR', region: 'Delhi', areas: ['Delhi', 'Gurugram', 'Noida'], telegram: 'delhincr_events_daily' },
+	bengaluru: { name: 'Bengaluru', region: 'Karnataka', areas: [], telegram: 'bengaluru_events_daily' },
+	mumbai: { name: 'Mumbai', region: 'Maharashtra', areas: [], telegram: 'mumbai_events_daily' },
+	hyderabad: { name: 'Hyderabad', region: 'Telangana', areas: [], telegram: 'hyderabad_events_daily' },
+} satisfies Record<string, City>;
+
+export type CitySlug = keyof typeof cities;
+export const CITIES: Record<CitySlug, City> = cities;
 export const CITY_SLUGS = Object.keys(CITIES) as CitySlug[];
 /** City names for a sentence: "A, B and C", or "A, B or C". */
 export const cityList = (word: 'and' | 'or' = 'and') => {
