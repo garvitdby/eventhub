@@ -4,7 +4,7 @@ Every event in Delhi NCR, Bengaluru, Mumbai and Hyderabad in one place. EventHub
 
 ## Layout
 - `web/`: Astro SSR site on Cloudflare Workers (D1 via Drizzle)
-- `scrapers/`: Python scrapers that read schema.org Event JSON-LD from public listing pages (runs every 6h in GitHub Actions)
+- `scrapers/`: Python scrapers that read schema.org Event JSON-LD from public listing pages (run in GitHub Actions, started every 6h by a Cloudflare Cron Trigger)
 - `ml/`, `chat-worker/`: added in later phases
 
 ## Local development

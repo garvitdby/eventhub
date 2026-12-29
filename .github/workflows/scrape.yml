@@ -1,8 +1,8 @@
 name: scrape
 on:
   schedule:
-    - cron: '17 */6 * * *' # every 6 hours, off the hour to avoid the top-of-hour rush
-  workflow_dispatch:
+    - cron: '17 10 * * *' # daily backup; GitHub starts it late
+  workflow_dispatch: # started every 6 hours by the Worker (web/src/lib/scrape.ts)
 concurrency:
   group: scrape
   cancel-in-progress: false
