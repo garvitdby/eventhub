@@ -6,6 +6,7 @@ import { db, schema } from '../db';
 import { readPublicForm, SITE_KEY } from '../lib/guard';
 import { readFields, validate, type Errors, type Fields } from '../lib/submission';
 import { cityList } from '../lib/site';
+import { alertAdmin } from '../lib/telegram';
 import { nowSec } from '../lib/time';
 
 let values: Partial<Fields> = {};
@@ -21,6 +22,7 @@ if (Astro.request.method === 'POST' && SITE_KEY) {
 		errors = validate(fields, nowSec());
 		if (!r.error && !Object.keys(errors).length) {
 			await db().insert(schema.submissions).values({ payload: JSON.stringify(fields), createdAt: nowSec() });
+			alertAdmin('submission');
 			return Astro.redirect('/submit?sent=1', 303);
 		}
 	}

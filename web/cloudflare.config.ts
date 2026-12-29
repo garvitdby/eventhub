@@ -22,6 +22,7 @@ export default defineConfig({
 			GOOGLE_CLIENT_ID: bindings.secret(),
 			GOOGLE_CLIENT_SECRET: bindings.secret(),
 			TELEGRAM_BOT_TOKEN: bindings.secret(),
+			TELEGRAM_ADMIN_CHAT: bindings.secret(), // the admin's private chat with the bot, for queue alerts
 			GITHUB_DISPATCH_TOKEN: bindings.secret(), // starts the scrape job; Actions permission on this repo only
 			FORM_LIMIT: bindings.rateLimit({ namespace: '1001', simple: { limit: 5, period: 60 } }),
 			CHAT_LIMIT: bindings.rateLimit({ namespace: '1002', simple: { limit: 15, period: 60 } }),

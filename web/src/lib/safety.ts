@@ -49,11 +49,12 @@ export async function blockedEitherWay(userId: string, key: string): Promise<Set
 	return new Set(await Promise.all(rows.map((r) => (r.blockerId === userId ? r.blockedKey : sha256Hex(`person:${r.googleSub}`)))));
 }
 
-/** One open report per person and event from each reporter. Reporting more messages adds them to it. */
-export const report = (userId: string, t: Target, eventId: string, reason: string, note: string, quote?: string) =>
-	db()
+/** One open report per person and event from each reporter. Reporting more messages adds them to it. Returns whether it is a new report. */
+export async function report(userId: string, t: Target, eventId: string, reason: string, note: string, quote?: string) {
+	const now = nowSec();
+	const [row] = await db()
 		.insert(userReports)
-		.values({ reporterId: userId, reportedKey: t.personKey, name: t.name, eventId, reason, note: note || null, quote, createdAt: nowSec() })
+		.values({ reporterId: userId, reportedKey: t.personKey, name: t.name, eventId, reason, note: note || null, quote, createdAt: now })
 		.onConflictDoUpdate({
 			target: [userReports.reporterId, userReports.reportedKey, userReports.eventId],
 			set: {
@@ -61,7 +62,10 @@ export const report = (userId: string, t: Target, eventId: string, reason: strin
 				quote: sql`case when excluded.quote is null or instr(coalesce(${userReports.quote}, ''), excluded.quote) then ${userReports.quote}
 					else substr(coalesce(${userReports.quote} || char(10), '') || excluded.quote, 1, 5000) end`,
 			},
-		});
+		})
+		.returning({ createdAt: userReports.createdAt });
+	return row.createdAt === now; // an existing report keeps its older time
+}
 
 export const reportsBy = (userId: string) =>
 	db()

@@ -11,6 +11,7 @@ import { getProfile } from '../../lib/profile';
 import { getRsvp } from '../../lib/rsvp';
 import { block, PERSON_REASONS, report } from '../../lib/safety';
 import { CATEGORIES, eventPath } from '../../lib/site';
+import { alertAdmin } from '../../lib/telegram';
 import { longDate, nowSec } from '../../lib/time';
 
 const id = Astro.params.id ?? '';
@@ -65,7 +66,7 @@ if (Astro.request.method === 'POST') {
 		if (action === 'report') {
 			const reason = textField(form, 'reason', 20);
 			if (!Object.hasOwn(PERSON_REASONS, reason)) return new Response('Bad request', { status: 400 });
-			await report(user.id, person, ev.id, reason, textField(form, 'note', 500), sent?.text);
+			if (await report(user.id, person, ev.id, reason, textField(form, 'note', 500), sent?.text)) alertAdmin('person');
 		}
 		if (action === 'block' || form.get('block') === 'on') await block(user.id, person);
 		return Astro.redirect(`${here}?done=${action}`, 303);

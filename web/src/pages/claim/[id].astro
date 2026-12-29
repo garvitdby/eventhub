@@ -7,6 +7,7 @@ import { getEvent } from '../../lib/events';
 import { readPublicForm, SITE_KEY, textField } from '../../lib/guard';
 import { CLAIM_REQUESTS } from '../../lib/moderation';
 import { eventPath, sourceName } from '../../lib/site';
+import { alertAdmin } from '../../lib/telegram';
 import { nowSec } from '../../lib/time';
 
 const id = Astro.params.id ?? '';
@@ -32,6 +33,7 @@ if (Astro.request.method === 'POST' && SITE_KEY) {
 	if (!r.error && !Object.keys(errors).length) {
 		code = newCode();
 		await db().insert(schema.claims).values({ ...v, note: v.note || null, eventId: ev.id, code, createdAt: nowSec() });
+		alertAdmin('claim');
 	} else {
 		problem = r.error ?? 'Some details need fixing. They are marked below.';
 		Astro.response.status = r.error ? r.status : 422;

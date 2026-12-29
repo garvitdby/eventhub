@@ -7,6 +7,7 @@ import { getEvent } from '../../lib/events';
 import { readPublicForm, SITE_KEY, textField } from '../../lib/guard';
 import { REPORT_REASONS } from '../../lib/moderation';
 import { eventPath } from '../../lib/site';
+import { alertAdmin } from '../../lib/telegram';
 import { nowSec } from '../../lib/time';
 
 const id = Astro.params.id ?? '';
@@ -24,6 +25,7 @@ if (Astro.request.method === 'POST' && SITE_KEY) {
 	if (!Object.hasOwn(REPORT_REASONS, reason)) reasonError = 'Choose what is wrong.';
 	if (!r.error && !reasonError) {
 		await db().insert(schema.reports).values({ eventId: ev.id, reason, note: note || null, createdAt: nowSec() });
+		alertAdmin('report');
 		return Astro.redirect(`/report/${ev.id}?sent=1`, 303);
 	}
 	problem = r.error ?? 'Choose what is wrong and send it again.';
