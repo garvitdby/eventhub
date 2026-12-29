@@ -1,6 +1,6 @@
 import { env } from 'cloudflare:workers';
 import { buildDigest } from './digest';
-import { upcomingIn } from './events';
+import { onToday } from './events';
 import { CITIES, CITY_SLUGS } from './site';
 import { nowSec } from './time';
 
@@ -18,7 +18,7 @@ export async function sendDigests() {
 		const chat: string | undefined = DEV ? import.meta.env.TELEGRAM_CHAT : CITIES[city].telegram && `@${CITIES[city].telegram}`;
 		if (!chat) continue;
 		try {
-			const text = buildDigest(city, await upcomingIn(city, now), now, import.meta.env.SITE);
+			const text = buildDigest(city, await onToday(city, now), now, import.meta.env.SITE);
 			if (!text) {
 				console.log(`digest: ${city} has nothing today`);
 				continue;

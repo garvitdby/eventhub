@@ -86,6 +86,13 @@ export const upcomingIn = (city: CitySlug, now: number) =>
 		.orderBy(sortKey(now), asc(e.startsAt), asc(e.title))
 		.limit(300);
 
+/** Everything on today in a city, with only the fields the Telegram post needs: a cron run gets 10 ms of CPU. */
+export const onToday = (city: CitySlug, now: number) =>
+	db()
+		.select({ id: e.id, title: e.title, startsAt: e.startsAt, hasTime: e.hasTime, city: e.city, venue: e.venue, locality: e.locality, priceMin: e.priceMin, isFree: e.isFree })
+		.from(e)
+		.where(and(eq(e.city, city), eq(e.status, 'active'), upcoming(now), lt(e.startsAt, istDayStart(now) + DAY)));
+
 export async function sitemapEvents() {
 	return db()
 		.select({ id: e.id, title: e.title, updatedAt: e.updatedAt })
