@@ -1,4 +1,4 @@
-// All times are unix seconds. Both cities are in IST, which has no DST.
+// All times are unix seconds. All cities are in IST, which has no DST.
 const IST = 19800;
 export const DAY = 86400;
 

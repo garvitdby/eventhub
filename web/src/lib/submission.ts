@@ -11,7 +11,7 @@ export type Fields = Record<Field, string>;
 export type Errors = Partial<Record<Field, string>>;
 
 const LIMITS: Partial<Record<Field, number>> = { title: 200, link: 500, locality: 80, venue: 150, description: 2000 };
-const LOCALITY_CANON: Record<string, string> = { bangalore: 'Bengaluru', gurgaon: 'Gurugram', 'new delhi': 'Delhi' };
+const LOCALITY_CANON: Record<string, string> = { bangalore: 'Bengaluru', bombay: 'Mumbai', gurgaon: 'Gurugram', 'new delhi': 'Delhi' };
 
 export function readFields(get: (k: string) => unknown): Fields {
 	const out = {} as Fields;

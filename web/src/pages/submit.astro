@@ -5,6 +5,7 @@ import Turnstile from '../components/Turnstile.astro';
 import { db, schema } from '../db';
 import { readPublicForm, SITE_KEY } from '../lib/guard';
 import { readFields, validate, type Errors, type Fields } from '../lib/submission';
+import { cityList } from '../lib/site';
 import { nowSec } from '../lib/time';
 
 let values: Partial<Fields> = {};
@@ -29,7 +30,7 @@ if (Astro.request.method === 'POST' && SITE_KEY) {
 const sent = Astro.request.method === 'GET' && Astro.url.searchParams.has('sent');
 ---
 
-<Base title="Submit an event | EventHub" description="Add an event in Delhi NCR or Bengaluru to EventHub. Free, no account needed.">
+<Base title="Submit an event | EventHub" description={`Add an event in ${cityList('or')} to EventHub. Free, no account needed.`}>
 	{
 		sent ? (
 			<div class="page-head">
@@ -41,7 +42,7 @@ const sent = Astro.request.method === 'GET' && Astro.url.searchParams.has('sent'
 			<>
 				<div class="page-head">
 					<h1>Submit an event</h1>
-					<p>For in-person events in Delhi NCR and Bengaluru. It's free, and a person checks each one before it's listed.</p>
+					<p>For in-person events in {cityList()}. It's free, and a person checks each one before it's listed.</p>
 				</div>
 				{SITE_KEY ? (
 					<form method="post" action="/submit" class="form">

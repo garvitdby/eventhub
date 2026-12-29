@@ -1,4 +1,5 @@
 import json
+import re
 import sqlite3
 from pathlib import Path
 
@@ -6,8 +7,8 @@ from eventhub_scrapers import sql
 from eventhub_scrapers.categorize import categorize
 from eventhub_scrapers.dedupe import dedupe
 from eventhub_scrapers.jsonld import extract_events
-from eventhub_scrapers.normalize import normalize, parse_start
-from eventhub_scrapers.sources import Page
+from eventhub_scrapers.normalize import CITY_ALIASES, normalize, parse_start
+from eventhub_scrapers.sources import PAGES, Page
 
 NOW = 1766000000  # 2025-12-17, before every fixture event
 MIGRATIONS = Path(__file__).resolve().parents[2] / "web" / "migrations"
@@ -69,6 +70,24 @@ def test_normalize_filters_online_past_and_other_city():
     elsewhere = {**LUMA_EVENT, "location": place("Mumbai", region="MH")}
     for ev in (online, past, elsewhere):
         assert normalize(ev, BLR_LUMA, NOW) is None
+
+
+def test_normalize_new_cities():
+    def row(city, locality):
+        page = Page("allevents", city, None, f"https://allevents.in/{city}/all")
+        return normalize({**LUMA_EVENT, "location": place(locality, region="")}, page, NOW)
+    assert row("mumbai", "Bombay")["locality"] == "Mumbai"
+    assert row("mumbai", "Navi Mumbai")["locality"] == "Navi Mumbai"
+    assert row("mumbai", "Thane")["city"] == "mumbai"
+    assert row("hyderabad", "Secunderabad")["city"] == "hyderabad"
+    assert row("mumbai", "Pune") is None and row("hyderabad", "Mumbai") is None
+
+
+def test_cities_match_the_site():
+    site = (MIGRATIONS.parent / "src" / "lib" / "site.ts").read_text(encoding="utf-8")
+    block = site.split("export const CITIES = {")[1].split("} as const")[0]
+    slugs = set(re.findall(r"^\s*'?([a-z-]+)'?: \{", block, re.M))
+    assert slugs == set(CITY_ALIASES) == {p.city for p in PAGES}
 
 
 def test_normalize_ncr_locality_and_paid_price():

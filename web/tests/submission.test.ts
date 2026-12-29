@@ -18,6 +18,15 @@ test('id and dedupe key match the Python scraper', async () => {
 	assert.equal(e.locality, 'Bengaluru');
 });
 
+test('new cities are accepted and old names are normalized', async () => {
+	const f = { ...base, city: 'mumbai', locality: 'bombay' };
+	assert.deepEqual(validate(f, NOW), {});
+	const e = await buildEvent(f);
+	assert.equal(e.locality, 'Mumbai');
+	assert.equal(e.dedupeKey, 'mumbai|2026-12-22|rock n roll night 2nd edition');
+	assert.deepEqual(validate({ ...base, city: 'hyderabad', locality: '' }, NOW), {});
+});
+
 test('valid fields pass and round-trip through the editor', async () => {
 	assert.deepEqual(validate(base, NOW), {});
 	for (const f of [
@@ -57,7 +66,7 @@ test('bad input is rejected', () => {
 		[{ endDate: '2026-12-20' }, 'endDate'],
 		[{ start: '25:00' }, 'start'],
 		[{ start: '' }, 'start'],
-		[{ city: 'mumbai' }, 'city'],
+		[{ city: 'pune' }, 'city'],
 		[{ category: 'constructor' }, 'category'],
 		[{ priceType: 'paid', price: '-5' }, 'price'],
 		[{ priceType: '' }, 'priceType'],

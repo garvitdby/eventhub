@@ -2,7 +2,7 @@
 import Base from '../layouts/Base.astro';
 import EventRow from '../components/EventRow.astro';
 import { categoryCounts, listEvents } from '../lib/events';
-import { CATEGORIES, CITIES, CITY_SLUGS } from '../lib/site';
+import { CATEGORIES, CITIES, CITY_SLUGS, cityList } from '../lib/site';
 
 const panels = await Promise.all(
 	CITY_SLUGS.map(async (slug) => {
@@ -19,11 +19,11 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300');
 ---
 
 <Base
-	title="EventHub: things to do in Delhi NCR and Bengaluru"
-	description="Meetups, gigs, comedy, workshops and parties in Delhi NCR and Bengaluru, from Luma, Meetup and AllEvents in one list. Updated every six hours."
+	title={`EventHub: things to do in ${cityList()}`}
+	description={`Meetups, gigs, comedy, workshops and parties in ${cityList()}, from Luma, Meetup and AllEvents in one list. Updated every six hours.`}
 >
 	<div class="page-head">
-		<h1>Things to do in Delhi NCR and Bengaluru</h1>
+		<h1>Things to do in {cityList()}</h1>
 		<p>Meetups, gigs, comedy and workshops from Luma, Meetup and AllEvents, in one list. Updated every six hours.</p>
 	</div>
 	<div class="cities">

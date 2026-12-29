@@ -1,10 +1,17 @@
 export const CITIES = {
 	'delhi-ncr': { name: 'Delhi NCR', region: 'Delhi', areas: ['Delhi', 'Gurugram', 'Noida'] },
 	bengaluru: { name: 'Bengaluru', region: 'Karnataka', areas: [] as string[] },
+	mumbai: { name: 'Mumbai', region: 'Maharashtra', areas: [] as string[] },
+	hyderabad: { name: 'Hyderabad', region: 'Telangana', areas: [] as string[] },
 } as const;
 
 export type CitySlug = keyof typeof CITIES;
 export const CITY_SLUGS = Object.keys(CITIES) as CitySlug[];
+/** City names for a sentence: "A, B and C", or "A, B or C". */
+export const cityList = (word: 'and' | 'or' = 'and') => {
+	const names = CITY_SLUGS.map((c) => CITIES[c].name);
+	return `${names.slice(0, -1).join(', ')} ${word} ${names.at(-1)}`;
+};
 export const isCity = (s: string | undefined): s is CitySlug => !!s && Object.hasOwn(CITIES, s);
 
 // Order here is display order. Keys match the scraper's categorize.py.

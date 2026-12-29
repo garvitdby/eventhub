@@ -12,7 +12,7 @@ export const events = sqliteTable(
 		startsAt: integer('starts_at').notNull(), // unix seconds, UTC
 		endsAt: integer('ends_at'),
 		hasTime: integer('has_time', { mode: 'boolean' }).notNull().default(true), // false = date-only listing
-		city: text('city').notNull(), // 'delhi-ncr' | 'bengaluru'
+		city: text('city').notNull(), // a CITIES key from lib/site.ts
 		locality: text('locality'),
 		venue: text('venue'),
 		lat: real('lat'),

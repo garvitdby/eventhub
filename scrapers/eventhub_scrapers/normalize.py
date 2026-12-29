@@ -13,8 +13,10 @@ CITY_ALIASES = {
     "bengaluru": ["bengaluru", "bangalore"],
     "delhi-ncr": ["delhi", "new delhi", "gurgaon", "gurugram", "noida", "greater noida",
                   "ghaziabad", "faridabad"],
+    "mumbai": ["mumbai", "bombay", "thane"],
+    "hyderabad": ["hyderabad", "secunderabad"],
 }
-LOCALITY_CANON = {"bangalore": "Bengaluru", "gurgaon": "Gurugram", "new delhi": "Delhi"}
+LOCALITY_CANON = {"bangalore": "Bengaluru", "bombay": "Mumbai", "gurgaon": "Gurugram", "new delhi": "Delhi"}
 
 
 def _first(x):

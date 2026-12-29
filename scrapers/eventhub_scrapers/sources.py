@@ -28,4 +28,13 @@ PAGES: list[Page] = [
     Page("allevents", "delhi-ncr", "Delhi", "https://allevents.in/new%20delhi/all"),
     Page("allevents", "delhi-ncr", "Gurugram", "https://allevents.in/gurgaon/all"),
     Page("allevents", "delhi-ncr", "Noida", "https://allevents.in/noida/all"),
+    # Mumbai
+    Page("luma", "mumbai", None, "https://luma.com/mumbai"),
+    Page("meetup", "mumbai", None, "https://www.meetup.com/find/?location=in--Mumbai&source=EVENTS"),
+    Page("allevents", "mumbai", None, "https://allevents.in/mumbai/all"),
+    Page("allevents", "mumbai", None, "https://allevents.in/mumbai/all?page=2"),
+    # Hyderabad (its Luma page lists no events)
+    Page("meetup", "hyderabad", None, "https://www.meetup.com/find/?location=in--Hyderabad&source=EVENTS"),
+    Page("allevents", "hyderabad", None, "https://allevents.in/hyderabad/all"),
+    Page("allevents", "hyderabad", None, "https://allevents.in/hyderabad/all?page=2"),
 ]

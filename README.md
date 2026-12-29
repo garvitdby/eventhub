@@ -1,6 +1,6 @@
 # EventHub
 
-Every event in Delhi NCR and Bengaluru in one place. EventHub lists events gathered from public event platforms and links each one to its original booking page. Running cost is zero: Cloudflare Workers + D1 on the free plan, and scrapers and ML jobs on GitHub Actions.
+Every event in Delhi NCR, Bengaluru, Mumbai and Hyderabad in one place. EventHub lists events gathered from public event platforms and links each one to its original booking page. Running cost is zero: Cloudflare Workers + D1 on the free plan, and scrapers and ML jobs on GitHub Actions.
 
 ## Layout
 - `web/`: Astro SSR site on Cloudflare Workers (D1 via Drizzle)
