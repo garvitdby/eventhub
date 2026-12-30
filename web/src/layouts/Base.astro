@@ -16,7 +16,7 @@ const canonical = new URL(Astro.url.pathname, Astro.site);
 const at = Astro.url.pathname;
 const NAV = [
 	['/events', 'Events', 'calendar', !!city || at === '/events'],
-	['/toli', 'Toli', 'people', at === '/toli' || at.startsWith('/group/')],
+	['/circle', 'Circles', 'people', at === '/circle' || at.startsWith('/group/')],
 	['/for-you', 'For you', 'compass', at === '/for-you'],
 	['/account', 'Account', 'user', at.startsWith('/account')],
 ] as const;

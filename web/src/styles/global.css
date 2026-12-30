@@ -750,17 +750,17 @@ h3 {
 	fill: #3b182a;
 }
 
-.toli {
+.circle {
 	display: flex;
 }
 
-.toli svg {
+.circle svg {
 	width: 3rem;
 	height: 3rem;
 	overflow: visible;
 }
 
-.toli svg + svg {
+.circle svg + svg {
 	margin-left: -0.375rem;
 }
 
@@ -1369,7 +1369,7 @@ h3 {
 	font-weight: 500;
 }
 
-/* The toli panel is the one raised block on the event page */
+/* The circle panel is the one raised block on the event page */
 .join {
 	margin-top: 2.5rem;
 	padding: clamp(1.25rem, 3vw, 2rem);
@@ -1404,7 +1404,7 @@ h3 {
 	margin-top: 1rem;
 }
 
-/* Toli page: these are real steps, in order */
+/* Circle page: these are real steps, in order */
 .steps {
 	display: grid;
 	grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1515,7 +1515,7 @@ h3 {
 	margin-top: 0;
 }
 
-/* A toli: who is in, and the chat */
+/* A circle: who is in, and the chat */
 .face {
 	flex: none;
 	width: 2rem;
@@ -1807,7 +1807,7 @@ h3 {
 	.hop :nth-child(even) .hopper {
 		animation-delay: 70ms;
 	}
-	.toli svg:not(.seat) {
+	.circle svg:not(.seat) {
 		animation: seat 0.5s calc(var(--i) * 60ms) var(--spring) backwards;
 	}
 	.rsvp:target [aria-pressed='true'] .icon {

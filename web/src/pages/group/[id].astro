@@ -1,7 +1,7 @@
 ---
 import Face from '../../components/Face.astro';
 import Messages from '../../components/Messages.astro';
-import Toli from '../../components/Toli.astro';
+import Circle from '../../components/Circle.astro';
 import Base from '../../layouts/Base.astro';
 import { CHAT_MIN, chatState, readMessage, TEXT_MAX } from '../../lib/chat';
 import { getEvent, isOver } from '../../lib/events';
@@ -76,12 +76,12 @@ if (Astro.request.method === 'POST') {
 }
 if (!group && !problem) return Astro.redirect(back, 303);
 const chat = group && (state === 'open' || state === 'closed') ? await messagesIn(group.podId, group.avoid) : [];
-const done = { block: "Blocked. You won't see each other in tolis.", report: 'Thanks. A moderator will look at your report.' }[Astro.url.searchParams.get('done') ?? ''];
+const done = { block: "Blocked. You won't see each other in circles.", report: 'Thanks. A moderator will look at your report.' }[Astro.url.searchParams.get('done') ?? ''];
 ---
 
-<Base title="Your toli | EventHub" description="Your toli for an event." noindex>
+<Base title="Your circle | EventHub" description="Your circle for an event." noindex>
 	<div class="page-head">
-		<h1>Your toli</h1>
+		<h1>Your circle</h1>
 		<p>For <a href={eventPath(ev)}>{ev.title}</a>, {longDate(ev.startsAt)}.</p>
 	</div>
 	{problem && <p class="notice error" role="alert">{problem}</p>}
@@ -91,7 +91,7 @@ const done = { block: "Blocked. You won't see each other in tolis.", report: 'Th
 		group && (
 			<div class="room">
 				<section class="queue">
-					<Toli people={group.others.length + 1} />
+					<Circle people={group.others.length + 1} />
 					<h2>{group.others.length ? `${group.others.length + 1} people` : "You're the first one here"}</h2>
 					{group.others.length === 0 && <p>We'll add people here as they join. Check back closer to the event.</p>}
 					{group.others.map((m, i) => (
@@ -104,7 +104,7 @@ const done = { block: "Blocked. You won't see each other in tolis.", report: 'Th
 									<input type="hidden" name="member" value={m.id} />
 									<button class="button" name="action" value="block">Block {m.name}</button>
 								</form>
-								<p class="fine">You won't see each other, or be put in a toli together again.</p>
+								<p class="fine">You won't see each other, or be put in a circle together again.</p>
 								<form method="post" action={here} class="form group-report">
 									<input type="hidden" name="member" value={m.id} />
 									<div class="field">
@@ -128,8 +128,8 @@ const done = { block: "Blocked. You won't see each other in tolis.", report: 'Th
 				</section>
 				<section class="account-section chat" id="chat">
 					<h2>Chat</h2>
-					{state === 'early' && <p>Chat opens 72 hours before the event, once your toli has {CHAT_MIN} people.</p>}
-					{state === 'few' && <p>Chat opens when your toli has {CHAT_MIN} people.</p>}
+					{state === 'early' && <p>Chat opens 72 hours before the event, once your circle has {CHAT_MIN} people.</p>}
+					{state === 'few' && <p>Chat opens when your circle has {CHAT_MIN} people.</p>}
 					{state === 'closed' && <p>This chat is closed. Messages are deleted 30 days after the event.</p>}
 					{(state === 'open' || chat.length > 0) && (
 						<ol class="messages" role="log" aria-label="Messages" tabindex="0" data-poll={state === 'open' ? `${here}/messages` : undefined}><Messages list={chat} userId={user.id} action={here} others={group.others} /></ol>
@@ -142,7 +142,7 @@ const done = { block: "Blocked. You won't see each other in tolis.", report: 'Th
 								<textarea id="text" name="text" rows="3" required maxlength={TEXT_MAX} aria-describedby={chatProblem ? 'text-error chat-hint' : 'chat-hint'} aria-invalid={chatProblem ? 'true' : undefined}>{draft}</textarea>
 							</div>
 							<button class="button primary" name="action" value="send">Send</button>
-							<p class="fine" id="chat-hint">Everyone in the toli can read this, including people who join later. Links, emails and phone numbers can't be sent. New messages appear every few seconds.</p>
+							<p class="fine" id="chat-hint">Everyone in the circle can read this, including people who join later. Links, emails and phone numbers can't be sent. New messages appear every few seconds.</p>
 						</form>
 					)}
 				</section>
@@ -152,9 +152,9 @@ const done = { block: "Blocked. You won't see each other in tolis.", report: 'Th
 					<p>We don't check who people are. Meet at the venue, tell a friend where you'll be, and don't send anyone money. In an emergency in India, call 112.</p>
 				</section>
 				<section class="account-section">
-					<h2>Leave this toli</h2>
-					<p>You'll still be marked as going. Messages you sent stay in the chat until the toli is erased.</p>
-					<form method="post" action={here}><button class="button" name="action" value="leave">Leave toli</button></form>
+					<h2>Leave this circle</h2>
+					<p>You'll still be marked as going. Messages you sent stay in the chat until the circle is erased.</p>
+					<form method="post" action={here}><button class="button" name="action" value="leave">Leave circle</button></form>
 				</section>
 				</div>
 			</div>

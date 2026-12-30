@@ -66,7 +66,7 @@ const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erase
 	{
 		groups.length > 0 && (
 			<section class="account-section">
-				<h2>Your tolis</h2>
+				<h2>Your circles</h2>
 				<ul class="claims">
 					{groups.map((g) => (
 						<li><a href={`/group/${g.event.id}`}>{g.event.title}</a><span class="fine">{longDate(g.event.startsAt)}. You appear as {g.name}.</span></li>
@@ -157,7 +157,7 @@ const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erase
 		<form method="post" action="/account" class="form">
 			<label class="check">
 				<input type="checkbox" name="confirm" required />
-				<span>Erase my account, profile, saved events, tolis, messages and event claims, and sign me out everywhere. This can't be undone.</span>
+				<span>Erase my account, profile, saved events, circles, messages and event claims, and sign me out everywhere. This can't be undone.</span>
 			</label>
 			<button class="button" name="action" value="delete">Delete account</button>
 		</form>

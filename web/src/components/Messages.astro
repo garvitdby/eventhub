@@ -8,7 +8,7 @@ interface Props {
 	list: Message[];
 	userId: string;
 	action: string;
-	/** The other people in the toli, in the order that gives each one a face. */
+	/** The other people in the circle, in the order that gives each one a face. */
 	others: { personKey: string }[];
 }
 const { list, userId, action, others } = Astro.props;

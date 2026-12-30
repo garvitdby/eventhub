@@ -8,8 +8,8 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
 	// Match on the resolved route, not the raw URL, so encoded paths can't slip past.
 	const route = ctx.routePattern;
 	const admin = under(route, '/admin');
-	// Event pages and /toli are public but show the visitor's own RSVP and groups.
-	if (under(route, '/e') || under(route, '/rsvp') || under(route, '/toli')) {
+	// Event pages and /circle are public but show the visitor's own RSVP and groups.
+	if (under(route, '/e') || under(route, '/rsvp') || under(route, '/circle')) {
 		ctx.locals.user = await currentUser(ctx.cookies);
 		return next();
 	}
