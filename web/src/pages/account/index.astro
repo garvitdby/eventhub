@@ -35,7 +35,7 @@ const now = nowSec();
 const past = mine.filter((m) => isOver(m.event, now));
 const coming = mine.filter((m) => !past.includes(m)).reverse();
 const answers = profile && toAnswers(profile);
-const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erased.' }[Astro.url.searchParams.get('profile') ?? ''];
+const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erased.', 'taken-down': 'Your event is taken down.' }[Astro.url.searchParams.get('profile') ?? Astro.url.searchParams.get('event') ?? ''];
 ---
 
 <Base title="Your account | EventHub" description="Your EventHub account." noindex>
@@ -110,6 +110,7 @@ const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erase
 						<li>
 							{event && event.status !== 'hidden' ? <a href={eventPath(event)}>{event.title}</a> : (event?.title ?? 'Event no longer listed')}
 							<span class="fine">{claim.status === 'approved' ? 'Claimed' : `Waiting for review: ${CLAIM_REQUESTS[claim.request]?.toLowerCase() ?? 'claim'}`}</span>
+							{claim.status === 'approved' && event?.status === 'active' && !isOver(event, now) && <a href={`/account/event/${event.id}`}>Edit<span class="sr-only"> {event.title}</span></a>}
 						</li>
 					))}
 				</ul>

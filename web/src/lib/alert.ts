@@ -12,6 +12,12 @@ export const ALERTS = {
 } as const;
 export type AlertKind = keyof typeof ALERTS;
 
+const CHANGES = { edit: 'An organizer edited their event', takedown: 'An organizer took down their event' } as const;
+export type ChangeKind = keyof typeof CHANGES;
+
+/** The alert for a change that is already live. No hourly cap: only approved organizers can cause one, and the form limit applies. */
+export const changeText = (kind: ChangeKind, eventId: string, site: string) => `${CHANGES[kind]}.\n${site.replace(/\/$/, '')}/admin/event/${eventId}`;
+
 /** The alert for the nth item of its kind this hour, or null over the cap. Never add names or what people wrote. */
 export function alertText(kind: AlertKind, nth: number, now: number, site: string): string | null {
 	if (nth > MAX_ALERTS) return null;

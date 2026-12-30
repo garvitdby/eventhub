@@ -1,7 +1,7 @@
 import { env, waitUntil } from 'cloudflare:workers';
 import { count, gte } from 'drizzle-orm';
 import { db, schema } from '../db';
-import { alertText, HOUR, type AlertKind } from './alert';
+import { alertText, changeText, HOUR, type AlertKind, type ChangeKind } from './alert';
 import { buildDigest } from './digest';
 import { onToday } from './events';
 import { CITIES, CITY_SLUGS } from './site';
@@ -26,15 +26,19 @@ const redact = (e: unknown, token: string) => String(e).replaceAll(token, '***')
 
 const TABLES = { submission: schema.submissions, report: schema.reports, claim: schema.claims, person: schema.userReports };
 
-async function sendAlert(kind: AlertKind) {
+async function queueText(kind: AlertKind) {
+	const now = nowSec();
+	const table = TABLES[kind];
+	const [{ n }] = await db().select({ n: count() }).from(table).where(gte(table.createdAt, Math.floor(now / HOUR) * HOUR));
+	return alertText(kind, n, now, import.meta.env.SITE);
+}
+
+async function sendAlert(kind: string, build: () => string | null | Promise<string | null>) {
 	const token = env.TELEGRAM_BOT_TOKEN;
 	const chat: string | undefined = DEV ? import.meta.env.TELEGRAM_CHAT : env.TELEGRAM_ADMIN_CHAT;
 	if (!token || !chat) return console.warn('alert: no bot token or chat, nothing sent');
 	try {
-		const now = nowSec();
-		const table = TABLES[kind];
-		const [{ n }] = await db().select({ n: count() }).from(table).where(gte(table.createdAt, Math.floor(now / HOUR) * HOUR));
-		const text = alertText(kind, n, now, import.meta.env.SITE);
+		const text = await build();
 		if (text) await post(token, chat, text);
 	} catch (e) {
 		console.error(`alert: ${kind} failed: ${redact(e, token)}`);
@@ -42,7 +46,10 @@ async function sendAlert(kind: AlertKind) {
 }
 
 /** Tell the admin about a new item in the queue. Call after saving it: runs after the response and never fails the request. */
-export const alertAdmin = (kind: AlertKind) => waitUntil(sendAlert(kind));
+export const alertAdmin = (kind: AlertKind) => waitUntil(sendAlert(kind, () => queueText(kind)));
+
+/** Tell the admin that an organizer changed their event. Same rules as alertAdmin. */
+export const alertChange = (kind: ChangeKind, eventId: string) => waitUntil(sendAlert(kind, () => changeText(kind, eventId, import.meta.env.SITE)));
 
 /** Post today's events to each city's channel. Never retries: an unclear failure could mean a double post. */
 export async function sendDigests() {

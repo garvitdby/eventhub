@@ -156,6 +156,17 @@ export const claimsBy = (email: string) =>
 		.where(claimEmail(email))
 		.orderBy(desc(claims.createdAt));
 
+/** A listed event this person may edit: they hold an approved claim on it. Only pass an email Google has verified. */
+export async function organizedEvent(id: string, email: string): Promise<Event | undefined> {
+	const [row] = await db()
+		.select({ event: events })
+		.from(events)
+		.innerJoin(claims, eq(claims.eventId, events.id))
+		.where(and(eq(events.id, id), eq(events.status, 'active'), eq(claims.status, 'approved'), claimEmail(email)))
+		.limit(1);
+	return row?.event;
+}
+
 /** Statements that erase every claim made with this email. An event stays claimed if someone else also holds it. */
 export function eraseClaimsBy(email: string) {
 	const d = db();

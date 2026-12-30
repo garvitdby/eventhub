@@ -8,8 +8,10 @@ interface Props {
 	errors?: Errors;
 	/** Scraped events keep their original link. */
 	linkLocked?: boolean;
+	/** Organizers can't change the name, link or city, so leave those out. */
+	organizer?: boolean;
 }
-const { values: v = {}, errors: e = {}, linkLocked = false } = Astro.props;
+const { values: v = {}, errors: e = {}, linkLocked = false, organizer = false } = Astro.props;
 const aria = (name: Name, hint = false) => ({
 	id: name,
 	name,
@@ -20,17 +22,23 @@ const areas = CITY_SLUGS.flatMap((c) => CITIES[c].areas);
 const PRICE = { unknown: 'Not sure', free: 'Free', paid: 'Paid' };
 ---
 
-<Field name="title" label="Event name" error={e.title}>
-	<input type="text" required maxlength="200" value={v.title} {...aria('title')} />
-</Field>
-<Field
-	name="link"
-	label="Link to the event page"
-	hint={linkLocked ? "Scraped events keep their original link." : 'Where people book or find the details.'}
-	error={e.link}
->
-	<input type="url" required maxlength="500" placeholder="https://" value={v.link} readonly={linkLocked} {...aria('link', true)} />
-</Field>
+{
+	!organizer && (
+		<>
+			<Field name="title" label="Event name" error={e.title}>
+				<input type="text" required maxlength="200" value={v.title} {...aria('title')} />
+			</Field>
+			<Field
+				name="link"
+				label="Link to the event page"
+				hint={linkLocked ? "Scraped events keep their original link." : 'Where people book or find the details.'}
+				error={e.link}
+			>
+				<input type="url" required maxlength="500" placeholder="https://" value={v.link} readonly={linkLocked} {...aria('link', true)} />
+			</Field>
+		</>
+	)
+}
 <div class="field-pair">
 	<Field name="date" label="Date" error={e.date}>
 		<input type="date" required value={v.date} {...aria('date')} />
@@ -46,12 +54,16 @@ const PRICE = { unknown: 'Not sure', free: 'Free', paid: 'Paid' };
 	</Field>
 </div>
 <div class="field-pair">
-	<Field name="city" label="City" error={e.city}>
-		<select required {...aria('city')}>
-			<option value="">Choose a city</option>
-			{CITY_SLUGS.map((c) => <option value={c} selected={v.city === c}>{CITIES[c].name}</option>)}
-		</select>
-	</Field>
+	{
+		!organizer && (
+			<Field name="city" label="City" error={e.city}>
+				<select required {...aria('city')}>
+					<option value="">Choose a city</option>
+					{CITY_SLUGS.map((c) => <option value={c} selected={v.city === c}>{CITIES[c].name}</option>)}
+				</select>
+			</Field>
+		)
+	}
 	<Field name="locality" label="Area (optional)" error={e.locality}>
 		<input type="text" maxlength="80" list="areas" value={v.locality} {...aria('locality')} />
 		<datalist id="areas">{areas.map((a) => <option value={a} />)}</datalist>

@@ -1,0 +1,85 @@
+---
+import Base from '../../../layouts/Base.astro';
+import EventForm from '../../../components/EventForm.astro';
+import { isOver } from '../../../lib/events';
+import { underLimit } from '../../../lib/guard';
+import { organizedEvent, saveEdit, setHidden } from '../../../lib/moderation';
+import { CITIES, eventPath, isCity, sourceName } from '../../../lib/site';
+import { organizerEdit, toFields, type Errors } from '../../../lib/submission';
+import { alertChange } from '../../../lib/telegram';
+import { nowSec } from '../../../lib/time';
+
+const user = Astro.locals.user;
+const id = Astro.params.id ?? '';
+if (!/^[a-f0-9]{8,32}$/.test(id)) return new Response(null, { status: 404 });
+const path = `/account/event/${id}`;
+if (!user) return Astro.redirect(`/login?next=${path}`, 303);
+
+// Checked on every load and save. Strangers can't tell this apart from an event that doesn't exist.
+const ev = await organizedEvent(id, user.email);
+const now = nowSec();
+if (!ev || isOver(ev, now)) return new Response(null, { status: 404 });
+
+let values = toFields(ev);
+let errors: Errors = {};
+let problem: string | undefined;
+if (Astro.request.method === 'POST') {
+	const form = await Astro.request.formData();
+	const action = form.get('action');
+	if (action !== 'save' && action !== 'takedown') return new Response('Bad request', { status: 400 });
+	const edit = action === 'save' ? organizerEdit(ev, (k) => form.get(k), now) : undefined;
+	if (edit) ({ values, errors } = edit);
+	if (!(await underLimit(Astro.request, 'organizer', user.id))) {
+		problem = 'Too many attempts. Wait a minute and try again.';
+		Astro.response.status = 429;
+	} else if (!edit) {
+		if (form.get('confirm') === 'on') {
+			await setHidden(ev, true);
+			alertChange('takedown', ev.id);
+			return Astro.redirect('/account?event=taken-down', 303);
+		}
+		problem = 'Your event was not taken down. Tick the box to confirm.';
+		Astro.response.status = 422;
+	} else if (Object.keys(errors).length) {
+		problem = 'Some details need fixing. They are marked below.';
+		Astro.response.status = 422;
+	} else {
+		const result = edit.changed ? await saveEdit(ev, values) : undefined;
+		if (result && 'error' in result) {
+			problem = result.error;
+			Astro.response.status = 409;
+		} else {
+			if (result) alertChange('edit', ev.id);
+			return Astro.redirect(`${path}?saved=${result ? 1 : 0}`, 303);
+		}
+	}
+}
+const saved = { 1: 'Saved. Your changes are live.', 0: 'Nothing was changed.' }[Astro.url.searchParams.get('saved') ?? ''];
+---
+
+<Base title="Edit your event | EventHub" description="Edit an event you organize." noindex>
+	<div class="page-head">
+		<h1>Edit your event</h1>
+		<p><a href={eventPath(ev)}>{ev.title}</a>, {isCity(ev.city) ? CITIES[ev.city].name : ev.city}</p>
+		<p>
+			Changes go live straight away. {!ev.locked && ev.source !== 'community' && `After you save, we stop copying updates from ${sourceName(ev)}, so keep both pages up to date.`}{' '}
+			To change the name, city or link, <a href={`/claim/${ev.id}`}>send us a request</a>.
+		</p>
+	</div>
+	{problem ? <p class="notice error" role="alert">{problem}</p> : saved && <p class="notice" role="status">{saved}</p>}
+	<form method="post" action={path} class="form">
+		<EventForm values={values} errors={errors} organizer />
+		<button class="button primary" name="action" value="save">Save changes</button>
+	</form>
+	<section class="account-section">
+		<h2>Take down this event</h2>
+		<p>Use this if it's cancelled or you don't want it listed. We don't tell people who marked it as going. Only we can bring it back.</p>
+		<form method="post" action={path} class="form">
+			<label class="choice">
+				<input type="checkbox" name="confirm" required />
+				<span>Remove this event from EventHub</span>
+			</label>
+			<button class="button" name="action" value="takedown">Take down event</button>
+		</form>
+	</section>
+</Base>

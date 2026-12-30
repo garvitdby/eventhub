@@ -169,3 +169,14 @@ export function toFields(e: {
 		description: e.description ?? '',
 	};
 }
+
+/** An organizer's edit. The name, link and city stay as they are, so a claimed listing can't become another event. */
+export function organizerEdit(ev: Parameters<typeof toFields>[0], get: (k: string) => unknown, now: number) {
+	const old = toFields(ev);
+	const values: Fields = { ...readFields(get), title: old.title, link: old.link, city: old.city };
+	// They can't fix these, so an odd scraped name must not block the form.
+	const { title: _t, link: _l, city: _c, ...errors } = validate(values, now);
+	const before = readFields((k) => old[k as Field]);
+	const changed = FIELDS.some((k) => !['title', 'link', 'city'].includes(k) && values[k] !== before[k]);
+	return { values, errors: errors as Errors, changed };
+}
