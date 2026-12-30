@@ -1,6 +1,7 @@
 ---
 import Base from '../../layouts/Base.astro';
-import EventRow from '../../components/EventRow.astro';
+import Cover from '../../components/Cover.astro';
+import EventTile from '../../components/EventTile.astro';
 import Group from '../../components/Group.astro';
 import Rsvp from '../../components/Rsvp.astro';
 import { getEvent, isOver, related } from '../../lib/events';
@@ -69,6 +70,7 @@ Astro.response.headers.set('Cache-Control', 'private, no-cache'); // shows the v
 
 <Base title={`${ev.title} | ${city.name} | EventHub`} description={metaDesc} city={ev.city} jsonld={jsonld} noindex={archived}>
 	<article class="event">
+		<div class="event-poster"><Cover event={ev} size={480} eager /></div>
 		<div>
 			<p class="crumbs">
 				<a href={`/${ev.city}`}>{city.name}</a> / <a href={`/${ev.city}/${ev.category}`}>{CATEGORIES[ev.category] ?? 'Other'}</a>
@@ -84,36 +86,33 @@ Astro.response.headers.set('Cache-Control', 'private, no-cache'); // shows the v
 				<div><dt>Price</dt><dd>{price ?? `See ${source}`}</dd></div>
 			</dl>
 			{ev.claimedAt && <p class="claimed">Claimed by organizer</p>}
+			<div class="event-do">
+				{
+					archived ? (
+						<p class="fine">This event has ended.</p>
+					) : (
+						<a class="button primary" href={`/go/${ev.id}`} rel="nofollow">
+							Book on {source}
+						</a>
+					)
+				}
+				<Rsvp eventId={ev.id} path={path} ended={archived} />
+			</div>
+			<Group eventId={ev.id} path={path} ended={archived} />
 			{ev.description && <div class="event-desc">{ev.description}</div>}
+			<p class="fine event-foot">Booking opens the listing on {source}. EventHub doesn't sell tickets; check the details there before you go.</p>
+			<p class="fine foot-links"><a href={`/report/${ev.id}`} rel="nofollow">Report wrong info</a><a href={`/claim/${ev.id}`} rel="nofollow">Is this your event?</a></p>
 		</div>
-		<aside class="event-aside">
-			{
-				ev.imageUrl && (
-					<img class="event-image" src={ev.imageUrl} alt="" width="320" height="320" referrerpolicy="no-referrer" />
-				)
-			}
-			{
-				archived ? (
-					<p class="fine">This event has ended.</p>
-				) : (
-					<a class="button primary" href={`/go/${ev.id}`} rel="nofollow">
-						Book on {source}
-					</a>
-				)
-			}
-			<p class="fine">Opens the listing on {source}. EventHub doesn't sell tickets; check the details there before you go.</p>
-			<Rsvp eventId={ev.id} path={path} ended={archived} />
-			<Group eventId={ev.id} ended={archived} />
-			<p class="fine"><a href={`/report/${ev.id}`} rel="nofollow">Report wrong info</a> · <a href={`/claim/${ev.id}`} rel="nofollow">Is this your event?</a></p>
-		</aside>
 	</article>
 	{
 		more.length > 0 && (
-			<section class="related">
-				<h2>{ev.category === 'other' ? 'More events' : `More ${CATEGORIES[ev.category]?.toLowerCase() ?? 'events'}`} in {city.name}</h2>
-				<ul class="rows">
+			<section class="band">
+				<div class="band-head">
+					<h2>{ev.category === 'other' ? 'More events' : `More ${CATEGORIES[ev.category]?.toLowerCase() ?? 'events'}`} in {city.name}</h2>
+				</div>
+				<ul class="tiles">
 					{more.map((m) => (
-						<EventRow event={m} now={now} dated />
+						<EventTile event={m} now={now} dated />
 					))}
 				</ul>
 			</section>

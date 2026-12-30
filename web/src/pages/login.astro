@@ -1,6 +1,7 @@
 ---
 import { env } from 'cloudflare:workers';
 import Base from '../layouts/Base.astro';
+import Stage from '../components/Stage.astro';
 import { authUrl, newFlow, safeNext } from '../lib/google';
 import { textField, underLimit } from '../lib/guard';
 import { setFlow } from '../lib/session';
@@ -37,6 +38,7 @@ const deleted = !problem && params.has('deleted');
 ---
 
 <Base title="Sign in | EventHub" description="Sign in to EventHub with Google." noindex>
+	<div class="split middle"><div>
 	<div class="page-head">
 		<h1>{deleted ? 'Your account is deleted' : 'Sign in'}</h1>
 		<p>{deleted ? 'We erased your account and everything linked to it, and signed you out everywhere.' : 'You only need an account for personal features. Browsing and booking work without one.'}</p>
@@ -59,4 +61,6 @@ const deleted = !problem && params.has('deleted');
 			<p>Sign-in isn't open yet.</p>
 		)
 	}
+	</div>
+	<div class="split-side"><Stage /></div></div>
 </Base>

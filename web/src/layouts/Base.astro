@@ -1,7 +1,8 @@
 ---
 import { env } from 'cloudflare:workers';
 import '../styles/global.css';
-import { CITIES, CITY_SLUGS, type CitySlug } from '../lib/site';
+import Icon from '../components/Icon.astro';
+import { CITIES, type CitySlug } from '../lib/site';
 
 interface Props {
 	title: string;
@@ -12,6 +13,15 @@ interface Props {
 }
 const { title, description, city, jsonld, noindex } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site);
+const at = Astro.url.pathname;
+const NAV = [
+	['/events', 'Events', 'calendar', !!city || at === '/events'],
+	['/toli', 'Toli', 'people', at === '/toli' || at.startsWith('/group/')],
+	['/for-you', 'For you', 'compass', at === '/for-you'],
+	['/account', 'Account', 'user', at.startsWith('/account')],
+] as const;
+// Drawn by scripts/og.mjs
+const card = new URL(`/og/${city ?? 'site'}.png`, Astro.site);
 const beacon = (env as { CF_BEACON_TOKEN?: string }).CF_BEACON_TOKEN;
 ---
 
@@ -28,27 +38,30 @@ const beacon = (env as { CF_BEACON_TOKEN?: string }).CF_BEACON_TOKEN;
 		<meta property="og:description" content={description} />
 		<meta property="og:url" content={canonical} />
 		<meta property="og:type" content="website" />
-		<meta name="theme-color" content="#f5f6fa" />
+		<meta property="og:site_name" content="EventHub" />
+		<meta property="og:image" content={card} />
+		<meta property="og:image:type" content="image/png" />
+		<meta property="og:image:width" content="1200" />
+		<meta property="og:image:height" content="630" />
+		<meta property="og:image:alt" content={city ? `EventHub: find your people in ${CITIES[city].name}` : 'EventHub: find your people, then pick the plan'} />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="theme-color" content="#ffebe5" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-		<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&display=swap" rel="stylesheet" />
+		<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..800&display=swap" rel="stylesheet" />
 		{jsonld && <script type="application/ld+json" set:html={JSON.stringify(jsonld).replace(/</g, '\\u003c')} />}
 	</head>
 	<body>
 		<a class="skip" href="#main">Skip to content</a>
 		<header class="site-header">
-			<a href="/" class="wordmark">EventHub</a>
-			<nav aria-label="Main">
-				{CITY_SLUGS.map((c) => (
-					<a href={`/${c}`} aria-current={c === city ? 'page' : undefined}>
-						{CITIES[c].name}
-					</a>
+			<a href="/" class="wordmark"><img src="/favicon.svg" alt="" width="28" height="28" />EventHub</a>
+			<nav class="site-nav" aria-label="Main">
+				{NAV.map(([href, label, icon, here]) => (
+					<a href={href} aria-current={here ? 'page' : undefined}><Icon name={icon} />{label}</a>
 				))}
-				<a href="/for-you" aria-current={Astro.url.pathname === '/for-you' ? 'page' : undefined}>For you</a>
-				<a href="/submit" aria-current={Astro.url.pathname === '/submit' ? 'page' : undefined}>Submit an event</a>
-				<a href="/account" aria-current={Astro.url.pathname === '/account' ? 'page' : undefined}>Account</a>
 			</nav>
+			<a class="add" href="/submit" aria-current={at === '/submit' ? 'page' : undefined}>Submit an event</a>
 		</header>
 		<main id="main" tabindex="-1">
 			<slot />
@@ -57,8 +70,30 @@ const beacon = (env as { CF_BEACON_TOKEN?: string }).CF_BEACON_TOKEN;
 			<p>
 				Listings are collected from Luma, Meetup and AllEvents every six hours, plus events people submit. Booking happens on the original site. Times are in IST.
 			</p>
-			<p><a href="/privacy">Privacy</a> · <a href="/stats">Stats</a> · <a href="https://github.com/garvitdby/eventhub">Source code on GitHub</a></p>
+			<p class="foot-links"><a href="/privacy">Privacy</a><a href="/stats">Stats</a><a href="https://github.com/garvitdby/eventhub">Source code on GitHub</a></p>
 		</footer>
 		{beacon && <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: beacon })} />}
+		<script>
+			// The poster you open grows into the event page, where the browser supports it.
+			document.addEventListener('click', (e) => {
+				const cover = (e.target as Element).closest('.tile')?.querySelector<HTMLElement>('.cover');
+				if (!cover) return;
+				document.querySelectorAll<HTMLElement>('.cover').forEach((c) => (c.style.viewTransitionName = 'none'));
+				cover.style.viewTransitionName = 'poster';
+			});
+			// Filter menus close on Escape, on a click elsewhere, and when focus moves on.
+			const menus = [...document.querySelectorAll<HTMLDetailsElement>('.menu')];
+			const close = (except?: EventTarget | null) => menus.forEach((m) => !m.contains(except as Node) && (m.open = false));
+			if (menus.length) {
+				document.addEventListener('pointerdown', (e) => close(e.target));
+				document.addEventListener('focusin', (e) => close(e.target));
+				document.addEventListener('keydown', (e) => {
+					const open = e.key === 'Escape' && menus.find((m) => m.open);
+					if (!open) return;
+					open.open = false;
+					open.querySelector('summary')!.focus();
+				});
+			}
+		</script>
 	</body>
 </html>

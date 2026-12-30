@@ -1,0 +1,20 @@
+---
+// A toli as a row of six seats: people who are in, then empty places.
+import Person from './Person.astro';
+import { POD_MAX } from '../lib/match';
+
+interface Props {
+	people: number;
+}
+const { people } = Astro.props;
+---
+
+<span class="toli" role="img" aria-label={people ? `${people} of ${POD_MAX} places taken` : `${POD_MAX} places`}>
+	{
+		Array.from({ length: POD_MAX }, (_, i) => (
+			<svg viewBox="-62 -62 124 124" style={`--i:${i}`} class:list={{ seat: i >= people }}>
+				{i < people ? <Person i={i} /> : <circle r="46" />}
+			</svg>
+		))
+	}
+</span>

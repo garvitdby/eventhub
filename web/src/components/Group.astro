@@ -1,4 +1,5 @@
 ---
+import Toli from './Toli.astro';
 import { myGroup } from '../lib/groups';
 import { getProfile } from '../lib/profile';
 import { getRsvp } from '../lib/rsvp';
@@ -6,9 +7,10 @@ import { personKey, suspension } from '../lib/safety';
 
 interface Props {
 	eventId: string;
+	path: string;
 	ended: boolean;
 }
-const { eventId, ended } = Astro.props;
+const { eventId, path, ended } = Astro.props;
 const user = Astro.locals.user;
 const group = user && (await myGroup(user, eventId));
 const open = !!user && !group && !ended;
@@ -20,26 +22,31 @@ const quizUrl = '/account/quiz';
 
 {
 	group ? (
-		<div class="rsvp" id="group">
-			<p class="rsvp-count">{group.others.length ? `Your group has ${group.others.length + 1} people` : "You're first in your group"}</p>
-			<a class="button" href={`/group/${eventId}`}>Open your group</a>
-		</div>
-	) : open && !suspended ? (
-		<div class="rsvp" id="group">
-			{rsvp !== 'going' ? (
-				<p class="fine">Want company? Choose Going, then we can find you a group.</p>
+		<section class="join" id="group">
+			<Toli people={group.others.length + 1} />
+			<h2>{group.others.length ? `Your toli has ${group.others.length + 1} people` : "You're first in your toli"}</h2>
+			<a class="button" href={`/group/${eventId}`}>Open your toli</a>
+		</section>
+	) : !ended && !suspended ? (
+		<section class="join" id="group">
+			<Toli people={0} />
+			<h2>Don't go alone</h2>
+			{!user ? (
+				<p>Join a toli: up to six people going to this event who like what you like. <a href={`/login?next=${encodeURIComponent(path)}`} rel="nofollow">Sign in to find yours</a> or <a href="/toli">see how it works</a>.</p>
+			) : rsvp !== 'going' ? (
+				<p>Choose Going, then we can find your toli: up to six people who like what you like. <a href="/toli">See how it works</a>.</p>
 			) : !profile ? (
-				<p class="fine">Want company? <a href={quizUrl}>Answer a few questions</a> and we can find you a group.</p>
+				<p><a href={quizUrl}>Answer a few questions</a> and we can find your toli: up to six people who like what you like.</p>
 			) : (
-				<form method="post" action={`/group/${eventId}`} class="rsvp">
+				<form method="post" action={`/group/${eventId}`}>
 					<div class="field">
-						<label for="group-name">Name your group will see</label>
+						<label for="group-name">Name your toli will see</label>
 						<input id="group-name" name="name" required maxlength="30" value={user!.name.split(/\s+/)[0].slice(0, 30)} autocomplete="off" aria-describedby="group-hint" />
 					</div>
-					<button class="button" name="action" value="join">Find me a group</button>
+					<button class="button primary" name="action" value="join">Find my toli</button>
 					<p class="fine" id="group-hint">Up to 6 people going to this event. They see this name and the interests you share, nothing else.</p>
 				</form>
 			)}
-		</div>
+		</section>
 	) : null
 }

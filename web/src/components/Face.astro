@@ -1,0 +1,8 @@
+---
+import Person from './Person.astro';
+interface Props {
+	i: number;
+}
+---
+
+<svg class="face" viewBox="-62 -62 124 124" aria-hidden="true"><Person i={Astro.props.i} /></svg>

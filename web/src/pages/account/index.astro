@@ -42,13 +42,8 @@ const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erase
 	<div class="page-head"><h1>Your account</h1></div>
 	{problem && <p class="notice error" role="alert">{problem}</p>}
 	{!problem && done && <p class="notice" role="status">{done}</p>}
-	<dl class="facts">
-		<div><dt>Name</dt><dd>{user.name}</dd></div>
-		<div><dt>Email</dt><dd>{user.email}</dd></div>
-		<div><dt>Joined</dt><dd>{longDate(user.createdAt)}</dd></div>
-	</dl>
-	<form method="post" action="/logout" class="actions"><button class="button" type="submit">Log out</button></form>
-
+	<div class="account">
+	<div>
 	<section class="account-section">
 		<h2>My events</h2>
 		{
@@ -71,29 +66,10 @@ const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erase
 	{
 		groups.length > 0 && (
 			<section class="account-section">
-				<h2>Your groups</h2>
+				<h2>Your tolis</h2>
 				<ul class="claims">
 					{groups.map((g) => (
 						<li><a href={`/group/${g.event.id}`}>{g.event.title}</a><span class="fine">{longDate(g.event.startsAt)}. You appear as {g.name}.</span></li>
-					))}
-				</ul>
-			</section>
-		)
-	}
-
-	{
-		blocked.length > 0 && (
-			<section class="account-section" id="blocked">
-				<h2>People you blocked</h2>
-				<ul class="claims">
-					{blocked.map((b) => (
-						<li>
-							<span>{b.name}, blocked {longDate(b.createdAt)}</span>
-							<form method="post" action="/account">
-								<input type="hidden" name="id" value={b.id} />
-								<button class="button" name="action" value="unblock">Unblock<span class="sr-only"> {b.name}</span></button>
-							</form>
-						</li>
 					))}
 				</ul>
 			</section>
@@ -118,6 +94,18 @@ const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erase
 		)
 	}
 
+	</div>
+	<div>
+	<section class="account-section">
+	<h2>Your details</h2>
+	<dl class="facts">
+		<div><dt>Name</dt><dd>{user.name}</dd></div>
+		<div><dt>Email</dt><dd>{user.email}</dd></div>
+		<div><dt>Joined</dt><dd>{longDate(user.createdAt)}</dd></div>
+	</dl>
+	<form method="post" action="/logout" class="actions"><button class="button" type="submit">Log out</button></form>
+	</section>
+
 	<section class="account-section">
 		<h2>Your profile</h2>
 		{
@@ -139,6 +127,25 @@ const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erase
 		}
 	</section>
 
+	{
+		blocked.length > 0 && (
+			<section class="account-section" id="blocked">
+				<h2>People you blocked</h2>
+				<ul class="claims">
+					{blocked.map((b) => (
+						<li>
+							<span>{b.name}, blocked {longDate(b.createdAt)}</span>
+							<form method="post" action="/account">
+								<input type="hidden" name="id" value={b.id} />
+								<button class="button" name="action" value="unblock">Unblock<span class="sr-only"> {b.name}</span></button>
+							</form>
+						</li>
+					))}
+				</ul>
+			</section>
+		)
+	}
+
 	<section class="account-section">
 		<h2>Your data</h2>
 		<p><a href="/account/export" download>Download your data</a> as a JSON file.</p>
@@ -150,9 +157,11 @@ const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erase
 		<form method="post" action="/account" class="form">
 			<label class="check">
 				<input type="checkbox" name="confirm" required />
-				<span>Erase my account, profile, saved events, groups, messages and event claims, and sign me out everywhere. This can't be undone.</span>
+				<span>Erase my account, profile, saved events, tolis, messages and event claims, and sign me out everywhere. This can't be undone.</span>
 			</label>
 			<button class="button" name="action" value="delete">Delete account</button>
 		</form>
 	</section>
+	</div>
+	</div>
 </Base>

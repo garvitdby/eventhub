@@ -1,5 +1,6 @@
 ---
-import EventRow from '../components/EventRow.astro';
+import EventTile from '../components/EventTile.astro';
+import Stage from '../components/Stage.astro';
 import Base from '../layouts/Base.astro';
 import { upcomingIn } from '../lib/events';
 import { getProfile, toAnswers } from '../lib/profile';
@@ -29,7 +30,8 @@ const picks = profile && city ? recommend(...(await Promise.all([upcomingIn(city
 		}
 	</div>
 	{!city && <p><a class="button primary" href="/account/quiz">Set up your profile</a></p>}
-	{picks.length > 0 && <ul class="rows picks">{picks.map((p) => <EventRow event={p.event} now={now} dated note={p.reason} />)}</ul>}
+	{!city && <div class="small-stage"><Stage /></div>}
+	{picks.length > 0 && <ul class="tiles">{picks.map((p) => <EventTile event={p.event} now={now} dated note={p.reason} level={2} />)}</ul>}
 	{city && !picks.length && <p>Nothing new to suggest right now. <a href={`/${city}`}>See all events in {CITIES[city].name}</a>.</p>}
 	{city && picks.length > 0 && <p class="more"><a class="button" href={`/${city}`}>All events in {CITIES[city].name}</a></p>}
 </Base>

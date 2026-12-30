@@ -1,5 +1,5 @@
 ---
-import EventRow from './EventRow.astro';
+import EventTile from './EventTile.astro';
 import type { Event } from '../lib/events';
 import { dayNum, istDayStart, month, relativeDay } from '../lib/time';
 
@@ -18,19 +18,15 @@ for (const e of events) {
 }
 ---
 
-{
+<div class="days">{
 	[...days].map(([day, list]) => (
-		<section class:list={['day', { 'is-today': day === today }]} aria-label={`${relativeDay(day, now)} ${dayNum(day)} ${month(day)}`}>
-			<div class="day-rail" aria-hidden="true">
-				<span class="day-num">{dayNum(day)}</span>
-				<span class="day-rel">{relativeDay(day, now)}</span>
-				<span class="day-month">{month(day)}</span>
-			</div>
-			<ul class="rows">
+		<section class="day" style={`--n:${list.length}`}>
+			<h2>{relativeDay(day, now)} <span>{dayNum(day)} {month(day)}</span></h2>
+			<ul class="tiles">
 				{list.map((e) => (
-					<EventRow event={e} now={now} />
+					<EventTile event={e} now={now} />
 				))}
 			</ul>
 		</section>
 	))
-}
+}</div>

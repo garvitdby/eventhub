@@ -1,0 +1,37 @@
+---
+import Cover from './Cover.astro';
+import type { Event } from '../lib/events';
+import { CATEGORIES, CITIES, eventPath, isCity, placeName, priceLabel } from '../lib/site';
+import { clock, dayNum, istDayStart, month, weekday } from '../lib/time';
+
+interface Props {
+	event: Event;
+	now: number;
+	/** Show the date, for grids not grouped by day. */
+	dated?: boolean;
+	/** Show the city instead of the venue, for grids with several cities. */
+	cityOnly?: boolean;
+	level?: 2 | 3;
+	/** Extra line, such as why this was picked. */
+	note?: string;
+}
+const { event: e, now, dated = false, cityOnly = false, level = 3, note } = Astro.props;
+const Title = `h${level}` as 'h3';
+const price = priceLabel(e);
+const started = e.startsAt < istDayStart(now);
+const day = `${weekday(e.startsAt)} ${dayNum(e.startsAt)} ${month(e.startsAt)}`;
+const time = e.hasTime && !started ? clock(e.startsAt) : null;
+const until = started && e.endsAt ? `Until ${dayNum(e.endsAt)} ${month(e.endsAt)}` : null;
+const when = started ? (until ?? 'Now on') : dated ? [day, time].filter(Boolean).join(', ') : time;
+const place = cityOnly && isCity(e.city) ? CITIES[e.city].name : placeName(e);
+---
+
+<li class="tile">
+	<Cover event={e} size={320} />
+	<div class="tile-text">
+		<p class:list={['tile-when', { quiet: !when }]}>{when ?? (e.category === 'other' ? 'Time not listed' : CATEGORIES[e.category])}</p>
+		<Title class="tile-title"><a href={eventPath(e)}>{e.title}</a></Title>
+		<p class="tile-meta"><span class="tile-place">{place}</span>{price && <span class="tile-price">{price}</span>}</p>
+		{note && <p class="tile-note">{note}</p>}
+	</div>
+</li>

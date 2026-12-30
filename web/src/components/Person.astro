@@ -1,0 +1,18 @@
+---
+// One of six shapes that stand for people in a toli. Drawn around 0,0, about 100 wide.
+interface Props {
+	i: number;
+}
+const i = Astro.props.i % 6;
+---
+
+<g class={`person person-${i}`}>
+	{i === 0 && <circle r="48" />}
+	{i === 1 && <rect x="-38" y="-54" width="76" height="102" rx="38" />}
+	{i === 2 && <path d="M0-38 40 34H-40Z" stroke-width="26" stroke-linejoin="round" />}
+	{i === 3 && [0, 60, 120, 180, 240, 300].map((a) => <circle r="21" transform={`rotate(${a}) translate(0 -28)`} />)}
+	{i === 3 && <circle r="32" />}
+	{i === 4 && <rect x="-44" y="-42" width="88" height="90" rx="22" />}
+	{i === 5 && <path d="M-46 48V0a46 46 0 0 1 92 0v48Z" stroke-width="6" stroke-linejoin="round" />}
+	<g class="eyes" transform={i === 2 ? 'translate(0 12)' : undefined}><circle cx="-13" cy="-4" r="5.5" /><circle cx="13" cy="-4" r="5.5" /></g>
+</g>

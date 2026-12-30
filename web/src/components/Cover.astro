@@ -1,0 +1,23 @@
+---
+// An event's poster, or a drawn cover with its date when the source gave no image.
+import type { Event } from '../lib/events';
+import { dayNum, month } from '../lib/time';
+
+interface Props {
+	event: Event;
+	size: number;
+	eager?: boolean;
+}
+const { event: e, size, eager = false } = Astro.props;
+---
+
+{
+	e.imageUrl ? (
+		<img class="cover" src={e.imageUrl} alt="" width={size} height={size} loading={eager ? 'eager' : 'lazy'} decoding="async" referrerpolicy="no-referrer" />
+	) : (
+		<span class={`cover drawn drawn-${dayNum(e.startsAt) % 3}`} aria-hidden="true">
+			<span class="drawn-day">{dayNum(e.startsAt)}</span>
+			<span class="drawn-month">{month(e.startsAt)}</span>
+		</span>
+	)
+}

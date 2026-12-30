@@ -16,8 +16,7 @@ Astro.response.headers.set('Cache-Control', 'public, max-age=300');
 >
 	<div class="page-head">
 		<h1>Events in {name}</h1>
-		<p>Every upcoming event we found, soonest first. Pick a category or a date to narrow it down.</p>
-		{telegram && <p><a href={`https://t.me/${telegram}`}>Get this daily on Telegram</a></p>}
+		{telegram && <p><a href={`https://t.me/${telegram}`}>Get today's events on Telegram each morning</a></p>}
 	</div>
 	<Listing city={city} />
 </Base>

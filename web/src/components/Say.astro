@@ -1,0 +1,20 @@
+---
+// The event finder, written as a sentence. A plain GET form: /events turns it into a city page address.
+import { CATEGORIES, CITIES, CITY_SLUGS } from '../lib/site';
+
+const WHEN_WORDS = { '': 'any day', today: 'today', tonight: 'tonight', weekend: 'this weekend', week: 'in the next 7 days' };
+---
+
+<form class="say" action="/events" method="get">
+	<p>
+		I'm in
+		<select name="city" aria-label="City">{CITY_SLUGS.map((c) => <option value={c}>{CITIES[c].name}</option>)}</select>
+		and up for
+		<select name="category" aria-label="Category">
+			<option value="">anything</option>
+			{Object.entries(CATEGORIES).filter(([c]) => c !== 'other').map(([c, label]) => <option value={c}>{label.toLowerCase()}</option>)}
+		</select>
+		<select name="when" aria-label="Date">{Object.entries(WHEN_WORDS).map(([w, label]) => <option value={w}>{label}</option>)}</select>
+	</p>
+	<button class="button primary">Show events</button>
+</form>

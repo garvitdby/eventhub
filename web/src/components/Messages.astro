@@ -1,4 +1,5 @@
 ---
+import Face from './Face.astro';
 import type { Message } from '../lib/messages';
 import { PERSON_REASONS } from '../lib/safety';
 import { clock, dayNum, isoIST, month } from '../lib/time';
@@ -7,15 +8,17 @@ interface Props {
 	list: Message[];
 	userId: string;
 	action: string;
+	/** The other people in the toli, in the order that gives each one a face. */
+	others: { personKey: string }[];
 }
-const { list, userId, action } = Astro.props;
+const { list, userId, action, others } = Astro.props;
 ---
 
 {
 	list.map((m) => (
 		<li data-id={m.id} class:list={['message', { mine: m.userId === userId }]}>
 			<p class="message-head">
-				<strong>{m.userId === userId ? 'You' : m.name}</strong> <time datetime={isoIST(m.createdAt, true)}>{dayNum(m.createdAt)} {month(m.createdAt)}, {clock(m.createdAt)}</time>
+				{others.some((o) => o.personKey === m.personKey) && <Face i={others.findIndex((o) => o.personKey === m.personKey) + 1} />}<strong>{m.userId === userId ? 'You' : m.name}</strong> <time datetime={isoIST(m.createdAt, true)}>{dayNum(m.createdAt)} {month(m.createdAt)}, {clock(m.createdAt)}</time>
 			</p>
 			<p class="message-text">{m.text}</p>
 			{m.userId !== userId && (

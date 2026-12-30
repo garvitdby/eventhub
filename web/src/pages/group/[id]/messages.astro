@@ -16,4 +16,4 @@ if (!ev || !group) return new Response(null, { status: 404 });
 const list = await messagesIn(group.podId, group.avoid, after);
 ---
 
-<Messages list={list} userId={user.id} action={`/group/${id}`} />
+<Messages list={list} userId={user.id} action={`/group/${id}`} others={group.others} />

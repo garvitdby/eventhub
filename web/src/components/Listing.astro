@@ -1,7 +1,8 @@
 ---
 import DayList from './DayList.astro';
+import Icon from './Icon.astro';
 import { categoryCounts, listEvents, PAGE_SIZE, PRICES, type Filters, type Price } from '../lib/events';
-import { CATEGORIES, CITIES, type CitySlug } from '../lib/site';
+import { CATEGORIES, CITIES, CITY_SLUGS, type CitySlug } from '../lib/site';
 import { isWhen, WHEN } from '../lib/time';
 
 interface Props {
@@ -36,52 +37,44 @@ const keep = (path: string) => href({}, path);
 const cats = Object.keys(CATEGORIES).filter((c) => counts[c] || c === category);
 const shown = (f.page - 1) * PAGE_SIZE + rows.length;
 const cityTotal = Object.values(counts).reduce((a, b) => a + b, 0);
+
+type Option = { text: string; href: string; on: boolean };
+const choices = (key: 'when' | 'price' | 'area', any: string, options: [string, string][]): Option[] => [
+	{ text: any, href: href({ [key]: undefined }), on: !f[key] },
+	...options.map(([value, text]) => ({ text, href: href({ [key]: value }), on: f[key] === value })),
+];
+const menus: { label: string; set: boolean; options: Option[] }[] = [
+	// An area belongs to one city, so it is dropped when the city changes.
+	{ label: 'City', set: false, options: CITY_SLUGS.map((c) => ({ text: CITIES[c].name, href: href({ area: undefined }, category ? `/${c}/${category}` : `/${c}`), on: c === city })) },
+	{ label: 'Date', set: !!f.when, options: choices('when', 'Any date', Object.entries(WHEN)) },
+	{ label: 'Price', set: !!f.price, options: choices('price', 'Any price', Object.entries(PRICES)) },
+	...(cityInfo.areas.length ? [{ label: 'Area', set: !!f.area, options: choices('area', `All of ${cityInfo.name}`, cityInfo.areas.map((a) => [a, a])) }] : []),
+];
 ---
 
 <nav class="filters" aria-label="Filters">
-	<div class="filter-row" role="group" aria-label="Category">
-		<a class="chip" href={keep(`/${city}`)} aria-current={!category ? 'true' : undefined}>All<span class="n">{cityTotal}</span></a>
+	<div class="tabs" role="group" aria-label="Category">
+		<a href={keep(`/${city}`)} aria-current={!category ? 'true' : undefined}>All<span class="n">{cityTotal}</span></a>
 		{
 			cats.map((c) => (
-				<a class="chip" href={keep(`/${city}/${c}`)} aria-current={c === category ? 'true' : undefined}>
-					{CATEGORIES[c]}
-					<span class="n">{counts[c] ?? 0}</span>
+				<a href={keep(`/${city}/${c}`)} aria-current={c === category ? 'true' : undefined}>
+					{CATEGORIES[c]}<span class="n">{counts[c] ?? 0}</span>
 				</a>
 			))
 		}
 	</div>
-	<div class="filter-row" role="group" aria-label="Date">
-		<a class="chip" href={href({ when: undefined })} aria-current={!f.when ? 'true' : undefined}>Any date</a>
+	<div class="menus">
 		{
-			Object.entries(WHEN).map(([k, label]) => (
-				<a class="chip" href={href({ when: k })} aria-current={f.when === k ? 'true' : undefined}>
-					{label}
-				</a>
+			menus.map((m) => (
+				<details class="menu" name="filter">
+					<summary class:list={{ set: m.set }}><span class="sr-only">{m.label}: </span>{m.options.find((o) => o.on)?.text}<Icon name="chevron" /></summary>
+					<ul>
+						{m.options.map((o) => (
+							<li><a href={o.href} aria-current={o.on ? 'true' : undefined}>{o.text}{o.on && <Icon name="check" />}</a></li>
+						))}
+					</ul>
+				</details>
 			))
-		}
-	</div>
-	<div class="filter-row" role="group" aria-label="Price and area">
-		<a class="chip" href={href({ price: undefined })} aria-current={!f.price ? 'true' : undefined}>Any price</a>
-		{
-			Object.entries(PRICES).map(([k, label]) => (
-				<a class="chip" href={href({ price: k })} aria-current={f.price === k ? 'true' : undefined}>
-					{label}
-				</a>
-			))
-		}
-		{
-			cityInfo.areas.length > 0 && (
-				<>
-					<a class="chip" href={href({ area: undefined })} aria-current={!f.area ? 'true' : undefined}>
-						All of {cityInfo.name}
-					</a>
-					{cityInfo.areas.map((a) => (
-						<a class="chip" href={href({ area: a })} aria-current={f.area === a ? 'true' : undefined}>
-							{a}
-						</a>
-					))}
-				</>
-			)
 		}
 	</div>
 	{f.price && <p class="filter-note">Many listings don't state a price, so they are left out when you filter by price.</p>}

@@ -1,0 +1,43 @@
+---
+import Base from '../layouts/Base.astro';
+import Cover from '../components/Cover.astro';
+import Say from '../components/Say.astro';
+import { listEvents } from '../lib/events';
+import { CITIES, CITY_SLUGS, cityList, isCategory, isCity } from '../lib/site';
+import { isWhen } from '../lib/time';
+
+const q = Astro.url.searchParams;
+const chosen = q.get('city') ?? undefined;
+if (isCity(chosen)) {
+	const category = q.get('category') ?? undefined;
+	const when = q.get('when');
+	return Astro.redirect(`/${chosen}${isCategory(category) ? `/${category}` : ''}${isWhen(when) ? `?when=${when}` : ''}`, 303);
+}
+const cities = await Promise.all(
+	CITY_SLUGS.map(async (slug) => {
+		const { rows, total } = await listEvents(slug, { page: 1 });
+		return { slug, name: CITIES[slug].name, total, posters: rows.filter((e) => e.imageUrl).slice(0, 3) };
+	}),
+);
+Astro.response.headers.set('Cache-Control', 'public, max-age=300');
+---
+
+<Base title="Events by city | EventHub" description={`Meetups, gigs, comedy, workshops and parties in ${cityList()}, from Luma, Meetup and AllEvents. Updated every six hours.`}>
+	<div class="page-head">
+		<h1>Where are you going out?</h1>
+	</div>
+	<Say />
+	<ul class="city-list">
+		{
+			cities.map((c) => (
+				<li>
+					<div>
+						<h2><a href={`/${c.slug}`}>{c.name}</a></h2>
+						<p>{c.total} upcoming {c.total === 1 ? 'event' : 'events'}</p>
+					</div>
+					<div class="fan">{c.posters.map((e) => <Cover event={e} size={112} />)}</div>
+				</li>
+			))
+		}
+	</ul>
+</Base>

@@ -1,61 +1,51 @@
 ---
 import Base from '../layouts/Base.astro';
-import EventRow from '../components/EventRow.astro';
-import { categoryCounts, listEvents } from '../lib/events';
-import { CATEGORIES, CITIES, CITY_SLUGS, cityList } from '../lib/site';
+import EventTile from '../components/EventTile.astro';
+import Say from '../components/Say.astro';
+import Stage from '../components/Stage.astro';
+import { listEvents } from '../lib/events';
+import { CITY_SLUGS, cityList } from '../lib/site';
 
-const panels = await Promise.all(
-	CITY_SLUGS.map(async (slug) => {
-		const [{ rows, now }, counts] = await Promise.all([listEvents(slug, { page: 1, when: 'week' }), categoryCounts(slug)]);
-		const total = Object.values(counts).reduce((a, b) => a + b, 0);
-		const top = Object.entries(counts)
-			.filter(([c]) => c !== 'other')
-			.sort((a, b) => b[1] - a[1])
-			.slice(0, 6);
-		return { slug, name: CITIES[slug].name, rows: rows.slice(0, 6), now, total, top };
-	}),
-);
+const lists = await Promise.all(CITY_SLUGS.map((slug) => listEvents(slug, { page: 1, when: 'week' })));
+const now = lists[0].now;
+// Two from each city, with a poster and from different categories where possible.
+const picks = lists.flatMap(({ rows }) => {
+	const pool = rows.filter((e) => e.imageUrl);
+	const first = pool.find((e) => e.startsAt >= now) ?? pool[0];
+	const second = pool.find((e) => e.category !== first?.category) ?? pool.find((e) => e !== first);
+	return [first, second].filter((e) => !!e);
+});
 Astro.response.headers.set('Cache-Control', 'public, max-age=300');
 ---
 
 <Base
-	title={`EventHub: things to do in ${cityList()}`}
-	description={`Meetups, gigs, comedy, workshops and parties in ${cityList()}, from Luma, Meetup and AllEvents in one list. Updated every six hours.`}
+	title="EventHub: find your people, then pick the plan"
+	description={`Meet people who like what you like, at real events in ${cityList()}. Up to six people, one event, no awkward solo entry.`}
 >
-	<div class="page-head">
-		<h1>Things to do in {cityList()}</h1>
-		<p>Meetups, gigs, comedy and workshops from Luma, Meetup and AllEvents, in one list. Updated every six hours.</p>
-	</div>
-	<div class="cities">
-		{
-			panels.map((p) => (
-				<section class="city-panel" aria-labelledby={`h-${p.slug}`}>
-					<h2 id={`h-${p.slug}`}>
-						<a href={`/${p.slug}`}>{p.name}</a>
-					</h2>
-					<p class="count">{p.total} upcoming events. Coming up this week:</p>
-					{p.rows.length ? (
-						<ul class="rows">
-							{p.rows.map((e) => (
-								<EventRow event={e} now={p.now} thumb={false} dated />
-							))}
-						</ul>
-					) : (
-						<p class="fine">Nothing listed for this week yet.</p>
-					)}
-					<div class="chip-wrap" style="margin-top:1rem">
-						{p.top.map(([c, n]) => (
-							<a class="chip" href={`/${p.slug}/${c}`}>
-								{CATEGORIES[c] ?? c}
-								<span class="n">{n}</span>
-							</a>
-						))}
-					</div>
-					<a class="all" href={`/${p.slug}`}>
-						See all {p.total} events in {p.name}
-					</a>
-				</section>
-			))
-		}
-	</div>
+	<section class="hero">
+		<div>
+			<h1>Find your people, then pick the plan</h1>
+			<p class="lede">Choose an event you'd go to anyway. We'll put you in a toli: up to six people who are going too and like what you like.</p>
+			<Say />
+		</div>
+		<Stage />
+	</section>
+	{
+		picks.length > 0 && (
+			<section class="band">
+				<div class="band-head">
+					<h2>On this week</h2>
+					<a href="/events">All events</a>
+				</div>
+				<ul class="tiles">{picks.map((e) => <EventTile event={e} now={now} dated cityOnly />)}</ul>
+			</section>
+		)
+	}
+	<section class="band invite">
+		<div>
+			<h2>What's a toli?</h2>
+			<p>It's Hindi for a small band of friends. Yours forms around one event, gets its own chat before the day, and closes afterwards.</p>
+		</div>
+		<a class="button" href="/toli">See how it works</a>
+	</section>
 </Base>

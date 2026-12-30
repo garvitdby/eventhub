@@ -1,0 +1,59 @@
+---
+import Base from '../layouts/Base.astro';
+import Toli from '../components/Toli.astro';
+import { groupsOf } from '../lib/groups';
+import { isOver } from '../lib/events';
+import { longDate, nowSec } from '../lib/time';
+
+const user = Astro.locals.user;
+const now = nowSec();
+const mine = user ? (await groupsOf(user.id)).filter((g) => !isOver(g.event, now)).reverse() : [];
+Astro.response.headers.set('Cache-Control', 'private, no-cache'); // shows the visitor's own tolis
+const STEPS: [number, string, string][] = [
+	[1, 'Mark an event as Going', "Pick something you'd enjoy even on your own. Booking stays on the original site."],
+	[3, 'Get matched', 'We look at interests, age range and what kind of company you want. Three answers are enough to start.'],
+	[6, 'Say hello, then go', 'Your toli holds up to six people. Chat opens 72 hours before the event, once three of you are in.'],
+];
+---
+
+<Base title="Toli: go with people you'll like | EventHub" description="A toli is up to six people going to the same event, matched by what they like. See how it works.">
+	<div class="page-head">
+		<h1>Go with a toli</h1>
+		<p>A toli is a small band of friends. On EventHub it's up to six people going to the same event, matched by what they like.</p>
+	</div>
+	{
+		mine.length > 0 && (
+			<section class="mine">
+				<h2>Your tolis</h2>
+				<ul class="claims">
+					{mine.map((g) => (
+						<li><a href={`/group/${g.event.id}`}>{g.event.title}</a><span class="fine">{longDate(g.event.startsAt)}. You appear as {g.name}.</span></li>
+					))}
+				</ul>
+			</section>
+		)
+	}
+	<ol class="steps">
+		{
+			STEPS.map(([people, title, text]) => (
+				<li>
+					<Toli people={people} />
+					<h2>{title}</h2>
+					<p>{text}</p>
+				</li>
+			))
+		}
+	</ol>
+	<p class="actions">
+		<a class="button primary" href="/events">Find an event</a>
+		{!user && <a class="button" href="/login?next=/account/quiz" rel="nofollow">Sign in and set up your profile</a>}
+	</p>
+	<section class="band prose">
+		<h2>What others see</h2>
+		<p>The name you choose for that toli and the interests you share. Never your email, photo or age.</p>
+		<h2>If someone isn't right for you</h2>
+		<p>Block them and you won't be put together again. You can also report a person or a message, or leave the toli at any time.</p>
+		<h2>Meeting in person</h2>
+		<p>We don't check who people are. Meet at the venue, tell a friend where you'll be, and don't send anyone money.</p>
+	</section>
+</Base>

@@ -1,0 +1,32 @@
+---
+// Six people sliding into one toli. [x, y, size, where they come from x, y]
+import Person from './Person.astro';
+const SPOTS = [
+	[204, 108, 0.95, -60, -170],
+	[304, 100, 1, 190, -150],
+	[108, 180, 0.95, -210, -40],
+	[394, 176, 1.02, 220, 30],
+	[200, 218, 1.05, -140, 160],
+	[302, 216, 1.12, 120, 170],
+];
+---
+
+<svg class="stage" viewBox="0 0 500 320" aria-hidden="true">
+	{
+		SPOTS.map(([x, y, s, dx, dy], i) => (
+			<g transform={`translate(${x} ${y}) scale(${s})`}>
+				<g class="arrive" style={`--i:${i};--dx:${dx}px;--dy:${dy}px`}><g class="hopper"><Person i={i} /></g></g>
+			</g>
+		))
+	}
+</svg>
+
+<script>
+	// The shapes hop when someone answers a question on the page.
+	const stage = document.querySelector('.stage')!;
+	document.addEventListener('change', () => {
+		stage.classList.remove('hop');
+		void stage.getBoundingClientRect();
+		stage.classList.add('hop');
+	});
+</script>
