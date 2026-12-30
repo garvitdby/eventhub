@@ -57,7 +57,7 @@ const beacon = (env as { CF_BEACON_TOKEN?: string }).CF_BEACON_TOKEN;
 			<p>
 				Listings are collected from Luma, Meetup and AllEvents every six hours, plus events people submit. Booking happens on the original site. Times are in IST.
 			</p>
-			<p><a href="/privacy">Privacy</a> · <a href="https://github.com/garvitdby/eventhub">Source code on GitHub</a></p>
+			<p><a href="/privacy">Privacy</a> · <a href="/stats">Stats</a> · <a href="https://github.com/garvitdby/eventhub">Source code on GitHub</a></p>
 		</footer>
 		{beacon && <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: beacon })} />}
 	</body>

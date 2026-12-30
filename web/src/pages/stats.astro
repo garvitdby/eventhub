@@ -1,0 +1,73 @@
+---
+import { waitUntil } from 'cloudflare:workers';
+import Base from '../layouts/Base.astro';
+import { statsData } from '../lib/events';
+import { buildStats, CLICK_DAYS, type StatsData } from '../lib/stats';
+import { clock, dayNum, month } from '../lib/time';
+
+/** Shared for 10 minutes per Cloudflare location, so visits don't each count the whole table. */
+async function load(): Promise<StatsData> {
+	if (import.meta.env.DEV) return statsData();
+	const cache = (caches as unknown as { default: Cache }).default;
+	const key = new URL('/stats/data', Astro.site).href;
+	const hit = await cache.match(key);
+	if (hit) return hit.json();
+	const data = await statsData();
+	waitUntil(cache.put(key, Response.json(data, { headers: { 'Cache-Control': 'public, max-age=600' } })));
+	return data;
+}
+
+const data = await load();
+const s = buildStats(data);
+const num = (n: number) => n.toLocaleString('en-IN');
+const when = (t: number) => `${dayNum(t)} ${month(t)}, ${clock(t)}`;
+Astro.response.headers.set('Cache-Control', 'public, max-age=300');
+---
+
+<Base title="Stats | EventHub" description="How many events EventHub lists, where they come from and what people open.">
+	<div class="page-head">
+		<h1>Stats</h1>
+		<p>{num(s.events)} upcoming events, and {num(s.clicks)} {s.clicks === 1 ? 'click' : 'clicks'} through to booking sites in the last {CLICK_DAYS} days. Counted {when(data.at)} IST.</p>
+	</div>
+	<div class="stats">
+		<table>
+			<caption>Cities</caption>
+			<thead><tr><th scope="col">City</th><th scope="col">Events</th><th scope="col">Clicks</th></tr></thead>
+			<tbody>
+				{s.cities.map((c) => <tr><th scope="row"><a href={`/${c.slug}`}>{c.name}</a></th><td>{num(c.events)}</td><td>{num(c.clicks)}</td></tr>)}
+			</tbody>
+		</table>
+		<table>
+			<caption>Sources</caption>
+			<thead><tr><th scope="col">Source</th><th scope="col">Events</th><th scope="col">Clicks</th></tr></thead>
+			<tbody>
+				{s.sources.map((r) => (
+					<tr>
+						<th scope="row">
+							{r.name}
+							{r.scraped && <span class="fine">{r.seen ? `Updated ${when(r.seen)}` : 'No upcoming events'}{r.late && r.seen ? ' (late)' : ''}</span>}
+						</th>
+						<td>{num(r.events)}</td>
+						<td>{num(r.clicks)}</td>
+					</tr>
+				))}
+			</tbody>
+		</table>
+		<table>
+			<caption>Categories</caption>
+			<thead><tr><th scope="col">Category</th><th scope="col">Events</th></tr></thead>
+			<tbody>
+				{s.categories.map((c) => <tr><th scope="row">{c.name}</th><td>{num(c.events)}</td></tr>)}
+			</tbody>
+		</table>
+		{s.top.length > 0 && (
+			<table>
+				<caption>Most opened upcoming events</caption>
+				<thead><tr><th scope="col">Event</th><th scope="col">Clicks</th></tr></thead>
+				<tbody>
+					{s.top.map((t) => <tr><th scope="row"><a href={t.path}>{t.title}</a><span class="fine">{t.city}</span></th><td>{num(t.clicks)}</td></tr>)}
+				</tbody>
+			</table>
+		)}
+	</div>
+</Base>

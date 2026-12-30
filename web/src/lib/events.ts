@@ -1,6 +1,7 @@
 import { and, asc, count, eq, gte, isNotNull, lt, lte, ne, or, sql, type SQL } from 'drizzle-orm';
 import { db, schema } from '../db';
 import type { CitySlug } from './site';
+import { CLICK_DAYS, type StatsData } from './stats';
 import { DAY, istDayStart, nowSec, whenWindow, type When } from './time';
 
 const e = schema.events;
@@ -100,4 +101,24 @@ export async function sitemapEvents() {
 		.where(and(eq(e.status, 'active'), upcoming(nowSec())))
 		.orderBy(asc(e.startsAt))
 		.limit(5000);
+}
+
+/** Rows for /stats. Hidden events are left out, along with their clicks. */
+export async function statsData(): Promise<StatsData> {
+	const now = nowSec();
+	const c = schema.clicks;
+	const [events, clicks] = await Promise.all([
+		db()
+			.select({ city: e.city, source: e.source, category: e.category, n: count(), seen: sql<number | null>`max(case when ${e.locked} = 0 then ${e.updatedAt} end)` })
+			.from(e)
+			.where(and(eq(e.status, 'active'), upcoming(now)))
+			.groupBy(e.city, e.source, e.category),
+		db()
+			.select({ id: e.id, title: e.title, city: e.city, source: e.source, n: count(), open: sql<number>`${e.status} = 'active' and ${upcoming(now)}` })
+			.from(c)
+			.innerJoin(e, eq(e.id, c.eventId))
+			.where(and(gte(c.createdAt, now - CLICK_DAYS * DAY), ne(e.status, 'hidden')))
+			.groupBy(e.id),
+	]);
+	return { events, clicks: clicks.map((r) => ({ ...r, open: !!r.open })), at: now };
 }
