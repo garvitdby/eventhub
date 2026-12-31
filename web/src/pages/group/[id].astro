@@ -2,6 +2,7 @@
 import Face from '../../components/Face.astro';
 import Messages from '../../components/Messages.astro';
 import Circle from '../../components/Circle.astro';
+import Notify from '../../components/Notify.astro';
 import Base from '../../layouts/Base.astro';
 import { CHAT_MIN, chatState, readMessage, TEXT_MAX } from '../../lib/chat';
 import { getEvent, isOver } from '../../lib/events';
@@ -9,6 +10,7 @@ import { joinGroup, leaveGroup, myGroup } from '../../lib/groups';
 import { chatLimit, textField, underLimit } from '../../lib/guard';
 import { cleanName } from '../../lib/match';
 import { hasMessages, messageIn, messagesIn, send } from '../../lib/messages';
+import { alertCircle, seen } from '../../lib/push';
 import { getProfile } from '../../lib/profile';
 import { getRsvp } from '../../lib/rsvp';
 import { block, PERSON_REASONS, report } from '../../lib/safety';
@@ -43,6 +45,7 @@ if (Astro.request.method === 'POST') {
 		const allowed = !error && (await chatLimit('send', user.id));
 		if (allowed) {
 			await send(user, group.podId, group.name, text);
+			alertCircle('message', user, ev.id);
 			return Astro.redirect(`${here}#write`, 303);
 		}
 		draft = text;
@@ -56,7 +59,11 @@ if (Astro.request.method === 'POST') {
 		const [profile, rsvp] = await Promise.all([getProfile(user.id), getRsvp(user.id, ev.id)]);
 		if (!profile || rsvp !== 'going' || ev.status !== 'active' || isOver(ev, nowSec())) return Astro.redirect(back, 303);
 		const name = cleanName(form.get('name'));
-		if (name) return Astro.redirect((await joinGroup(user, profile, ev.id, name)) === 'joined' ? here : back, 303);
+		if (name) {
+			if ((await joinGroup(user, profile, ev.id, name)) !== 'joined') return Astro.redirect(back, 303);
+			alertCircle('join', user, ev.id);
+			return Astro.redirect(here, 303);
+		}
 		problem = 'Use a name of up to 30 characters, without links, emails or phone numbers.';
 		Astro.response.status = 422;
 	} else if (action === 'block' || action === 'report') {
@@ -75,6 +82,7 @@ if (Astro.request.method === 'POST') {
 	} else return new Response('Bad request', { status: 400 });
 }
 if (!group && !problem) return Astro.redirect(back, 303);
+if (group) seen(group.memberId);
 const chat = group && (state === 'open' || state === 'closed') ? await messagesIn(group.podId, group.avoid) : [];
 const done = { block: "Blocked. You won't see each other in circles.", report: 'Thanks. A moderator will look at your report.' }[Astro.url.searchParams.get('done') ?? ''];
 ---
@@ -147,6 +155,7 @@ const done = { block: "Blocked. You won't see each other in circles.", report: '
 					)}
 				</section>
 				<div class="room-foot">
+				{state !== 'closed' && <Notify />}
 				<section class="account-section">
 					<h2>Before you meet</h2>
 					<p>We don't check who people are. Meet at the venue, tell a friend where you'll be, and don't send anyone money. In an emergency in India, call 112.</p>

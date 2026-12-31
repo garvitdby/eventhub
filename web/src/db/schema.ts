@@ -113,6 +113,22 @@ export const sessions = sqliteTable(
 	(t) => [index('sessions_user').on(t.userId), index('sessions_expires').on(t.expiresAt)],
 );
 
+// Devices that get circle notifications. Tied to a sign-in, so logging out ends them.
+export const pushSubscriptions = sqliteTable(
+	'push_subscriptions',
+	{
+		endpoint: text('endpoint').primaryKey(), // address at the browser's push service; whoever has it can reach the device
+		userId: text('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		tokenHash: text('token_hash')
+			.notNull()
+			.references(() => sessions.tokenHash, { onDelete: 'cascade' }),
+		createdAt: integer('created_at').notNull(),
+	},
+	(t) => [index('push_user').on(t.userId), index('push_session').on(t.tokenHash)],
+);
+
 // Quiz answers as option ids from lib/quiz.ts. Read by the recommender.
 export const profiles = sqliteTable('profiles', {
 	userId: text('user_id')
@@ -167,6 +183,9 @@ export const podMembers = sqliteTable(
 		personKey: text('person_key').notNull(), // see personKey() in lib/safety.ts
 		name: text('name').notNull(), // chosen by the member
 		joinedAt: integer('joined_at').notNull(),
+		seenAt: integer('seen_at'), // last had the circle open, to the minute
+		joinAlertAt: integer('join_alert_at'), // last told that someone joined
+		messageAlertAt: integer('message_alert_at'), // last told about a message
 	},
 	(t) => [uniqueIndex('pod_members_once').on(t.userId, t.eventId), index('pod_members_pod').on(t.podId), index('pod_members_event').on(t.eventId), index('pod_members_person').on(t.personKey)],
 );

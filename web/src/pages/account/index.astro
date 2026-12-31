@@ -1,5 +1,6 @@
 ---
 import EventRow from '../../components/EventRow.astro';
+import Notify from '../../components/Notify.astro';
 import Base from '../../layouts/Base.astro';
 import { isOver } from '../../lib/events';
 import { groupsOf } from '../../lib/groups';
@@ -145,6 +146,8 @@ const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erase
 			</section>
 		)
 	}
+
+	<Notify />
 
 	<section class="account-section">
 		<h2>Your data</h2>

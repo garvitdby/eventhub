@@ -4,6 +4,7 @@ import Messages from '../../../components/Messages.astro';
 import { getEvent } from '../../../lib/events';
 import { myGroup } from '../../../lib/groups';
 import { messagesIn } from '../../../lib/messages';
+import { seen } from '../../../lib/push';
 
 export const partial = true;
 
@@ -13,6 +14,7 @@ const user = Astro.locals.user;
 if (!user || !/^[a-f0-9]{8,32}$/.test(id) || !Number.isSafeInteger(after) || after < 0) return new Response(null, { status: 404 });
 const [ev, group] = await Promise.all([getEvent(id), myGroup(user, id)]);
 if (!ev || !group) return new Response(null, { status: 404 });
+seen(group.memberId);
 const list = await messagesIn(group.podId, group.avoid, after);
 ---
 

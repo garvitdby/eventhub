@@ -195,7 +195,7 @@ def test_groups_and_messages_are_erased_30_days_after_the_event():
     row = normalize(LUMA_EVENT, BLR_LUMA, NOW)
     db.executescript(sql.upsert(row))
     db.execute("INSERT INTO pods VALUES ('p', ?, 'friends', 1)", (row["id"],))
-    db.execute("INSERT INTO pod_members VALUES ('m', 'p', ?, 'u', 'k', 'U', 1)", (row["id"],))
+    db.execute("INSERT INTO pod_members (id, pod_id, event_id, user_id, person_key, name, joined_at) VALUES ('m', 'p', ?, 'u', 'k', 'U', 1)", (row["id"],))
     db.execute("INSERT INTO messages (pod_id, user_id, person_key, name, text, created_at) VALUES ('p', 'u', 'k', 'U', 'hi', 1)")
     db.commit()
     end = row["ends_at"] or row["starts_at"]

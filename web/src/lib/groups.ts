@@ -41,7 +41,7 @@ export async function myGroup(user: User, eventId: string) {
 	const others = rows
 		.filter((r) => r.member.id !== me.id && !avoid.has(r.member.personKey))
 		.map((r) => ({ id: r.member.id, name: r.member.name, personKey: r.member.personKey, shared: shared(mine, r.interests ?? []) }));
-	return { podId: me.podId, name: me.name, others, people: rows.length, avoid };
+	return { podId: me.podId, memberId: me.id, name: me.name, others, people: rows.length, avoid };
 }
 
 /** Put the user in the best group for an event, or start one. The caller checks the event, the RSVP and the name. */
@@ -98,7 +98,7 @@ export const groupsOf = (userId: string) =>
 /** Every group, for the data download. */
 export const allGroups = (userId: string) =>
 	db()
-		.select({ eventId: podMembers.eventId, title: events.title, name: podMembers.name, joinedAt: podMembers.joinedAt })
+		.select({ eventId: podMembers.eventId, title: events.title, name: podMembers.name, joinedAt: podMembers.joinedAt, lastOpenedAt: podMembers.seenAt })
 		.from(podMembers)
 		.leftJoin(events, eq(events.id, podMembers.eventId))
 		.where(eq(podMembers.userId, userId));
