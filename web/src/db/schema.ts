@@ -186,6 +186,7 @@ export const podMembers = sqliteTable(
 		seenAt: integer('seen_at'), // last had the circle open, to the minute
 		joinAlertAt: integer('join_alert_at'), // last told that someone joined
 		messageAlertAt: integer('message_alert_at'), // last told about a message
+		chatAlertAt: integer('chat_alert_at'), // told that the chat opened, once
 	},
 	(t) => [uniqueIndex('pod_members_once').on(t.userId, t.eventId), index('pod_members_pod').on(t.podId), index('pod_members_event').on(t.eventId), index('pod_members_person').on(t.personKey)],
 );

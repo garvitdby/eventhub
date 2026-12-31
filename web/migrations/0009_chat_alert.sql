@@ -1,0 +1,1 @@
+ALTER TABLE `pod_members` ADD `chat_alert_at` integer;

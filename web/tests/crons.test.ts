@@ -7,6 +7,6 @@ const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), 'u
 test('every configured timer has a job in the worker', () => {
 	const config = [...read('cloudflare.config.ts').matchAll(/schedule: '([^']+)'/g)].map((m) => m[1]);
 	const worker = [...read('src/worker.ts').matchAll(/_CRON = '([^']+)'/g)].map((m) => m[1]);
-	assert.equal(config.length, 2);
+	assert.equal(config.length, 3);
 	assert.deepEqual(config.sort(), worker.sort());
 });

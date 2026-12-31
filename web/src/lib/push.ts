@@ -1,6 +1,7 @@
 import { env, waitUntil } from 'cloudflare:workers';
-import { and, desc, eq, exists, gt, inArray, isNull, lt, lte, ne, notInArray, or } from 'drizzle-orm';
+import { and, asc, desc, eq, exists, gt, inArray, isNull, lt, lte, ne, notInArray, or, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
+import { CHAT_MIN, OPENS_BEFORE } from './chat';
 import { blockedEitherWay, personKey } from './safety';
 import type { User } from './session';
 import { DAY, nowSec } from './time';
@@ -9,6 +10,7 @@ import { authorization, isPushService, publicKey } from './webpush';
 const { events, podMembers, pushSubscriptions: subs, sessions } = schema;
 const MAX_DEVICES = 3;
 const LOOKING = 90; // seconds since the circle was last open on their screen
+const RUN_DEVICES = 15; // for each timer run, to stay within the free plan's 10 ms of CPU
 
 // Tests run a stand-in push service on localhost.
 const DEV = import.meta.env.DEV;
@@ -57,21 +59,49 @@ export const seen = (memberId: string) => {
 	);
 };
 
+const TITLES = { join: 'Someone joined your circle', chat: "Your circle's chat is open", message: 'New message in your circle' } as const;
 const KINDS = {
-	join: { title: 'Someone joined your circle', at: podMembers.joinAlertAt, set: (now: number) => ({ joinAlertAt: now }) },
-	message: { title: 'New message in your circle', at: podMembers.messageAlertAt, set: (now: number) => ({ messageAlertAt: now }) },
+	join: { at: podMembers.joinAlertAt, set: (now: number) => ({ joinAlertAt: now }) },
+	message: { at: podMembers.messageAlertAt, set: (now: number) => ({ messageAlertAt: now }) },
 } as const;
 
 /** What a device shows after a push: the newest alert, and any from the same two minutes. Never add names or message text: this can show on a locked screen. */
 export async function latestAlerts(userId: string) {
 	const rows = await db()
-		.select({ id: events.id, body: events.title, join: podMembers.joinAlertAt, message: podMembers.messageAlertAt })
+		.select({ id: events.id, body: events.title, join: podMembers.joinAlertAt, chat: podMembers.chatAlertAt, message: podMembers.messageAlertAt })
 		.from(podMembers)
 		.innerJoin(events, eq(events.id, podMembers.eventId))
 		.where(and(eq(podMembers.userId, userId), ne(events.status, 'hidden')));
-	const all = rows.flatMap((r) => (['join', 'message'] as const).map((kind) => ({ at: r[kind] ?? 0, title: KINDS[kind].title, body: r.body, path: `/group/${r.id}`, tag: `${kind}-${r.id}` })));
+	const all = rows.flatMap((r) => (['join', 'chat', 'message'] as const).map((kind) => ({ at: r[kind] ?? 0, title: TITLES[kind], body: r.body, path: `/group/${r.id}`, tag: `${kind}-${r.id}` })));
 	const newest = Math.max(0, ...all.map((a) => a.at));
 	return all.filter((a) => a.at && a.at > newest - 120).map(({ at, ...alert }) => alert);
+}
+
+/** Send a push to each device, and forget the ones that are gone. */
+async function send(endpoints: string[], now: number) {
+	// The push is empty and the device asks us what's new (GET /push). Encrypting a text takes about 1 ms of CPU a device, and a full circle
+	// would go over the free plan's 10 ms.
+	const signed = new Map<string, Promise<string>>();
+	const gone: string[] = [];
+	await Promise.all(
+		endpoints.map(async (endpoint) => {
+			const { origin, hostname } = new URL(endpoint);
+			try {
+				if (!signed.has(origin)) signed.set(origin, authorization(origin, env.VAPID_KEY, import.meta.env.SITE, now));
+				const r = await fetch(endpoint, {
+					method: 'POST',
+					headers: { Authorization: await signed.get(origin)!, TTL: String(DAY), Urgency: 'high' },
+					redirect: 'manual',
+					signal: AbortSignal.timeout(10_000),
+				});
+				if (r.status === 404 || r.status === 410) gone.push(endpoint);
+				else if (!r.ok) console.error(`push: ${hostname} answered ${r.status}`);
+			} catch (e) {
+				console.error(`push: ${hostname} failed: ${(e as Error).name}`);
+			}
+		}),
+	);
+	if (gone.length) await db().delete(subs).where(inArray(subs.endpoint, gone));
 }
 
 async function deliver(kind: keyof typeof KINDS, from: User, eventId: string) {
@@ -107,32 +137,50 @@ async function deliver(kind: keyof typeof KINDS, from: User, eventId: string) {
 		.from(subs)
 		.innerJoin(sessions, eq(sessions.tokenHash, subs.tokenHash))
 		.where(and(inArray(subs.userId, people.map((p) => p.userId)), gt(sessions.expiresAt, now)));
-	// The push is empty and the device asks us what's new (GET /push). Encrypting a text takes about 1 ms of CPU a device, and a full circle
-	// would go over the free plan's 10 ms.
-	const signed = new Map<string, Promise<string>>();
-	const gone: string[] = [];
-	await Promise.all(
-		devices.map(async ({ endpoint }) => {
-			const { origin, hostname } = new URL(endpoint);
-			try {
-				if (!signed.has(origin)) signed.set(origin, authorization(origin, env.VAPID_KEY, import.meta.env.SITE, now));
-				const r = await fetch(endpoint, {
-					method: 'POST',
-					headers: { Authorization: await signed.get(origin)!, TTL: String(DAY), Urgency: 'high' },
-					redirect: 'manual',
-					signal: AbortSignal.timeout(10_000),
-				});
-				if (r.status === 404 || r.status === 410) gone.push(endpoint);
-				else if (!r.ok) console.error(`push: ${hostname} answered ${r.status}`);
-			} catch (e) {
-				console.error(`push: ${hostname} failed: ${(e as Error).name}`);
-			}
-		}),
-	);
-	if (gone.length) await d.delete(subs).where(inArray(subs.endpoint, gone));
+	await send(devices.map((r) => r.endpoint), now);
 }
 
 /** Tell the rest of the circle. Runs after the response and never fails the request. */
 export const alertCircle = (kind: keyof typeof KINDS, from: User, eventId: string) => {
 	if (env.VAPID_KEY) waitUntil(deliver(kind, from, eventId).catch((e) => console.error(`push: ${kind} alert failed`, e)));
 };
+
+/**
+ * Tell members that their chat opened: 72 hours before the event, or when the third person joins after that. Called by a timer each hour in the
+ * daytime. Never retries: a lost alert is better than two.
+ */
+export async function alertOpenChats() {
+	if (!env.VAPID_KEY) return console.warn('chat alert: no VAPID_KEY, nothing sent');
+	const d = db();
+	const now = nowSec();
+	// Null in a circle that is too small.
+	const lastNeeded = sql`(select m.joined_at from pod_members m where m.pod_id = ${podMembers.podId} order by m.joined_at limit 1 offset ${CHAT_MIN - 1})`;
+	const rows = await d
+		.select({ memberId: podMembers.id, endpoint: subs.endpoint })
+		.from(podMembers)
+		.innerJoin(events, eq(events.id, podMembers.eventId))
+		.innerJoin(subs, eq(subs.userId, podMembers.userId))
+		.innerJoin(sessions, eq(sessions.tokenHash, subs.tokenHash))
+		.where(
+			and(
+				eq(events.status, 'active'),
+				gt(events.startsAt, now),
+				lte(events.startsAt, now + OPENS_BEFORE),
+				gt(sessions.expiresAt, now),
+				isNull(podMembers.chatAlertAt),
+				isNull(podMembers.messageAlertAt), // a message alert says as much
+				// Skip anyone who has had the circle open since the chat opened.
+				sql`coalesce(${podMembers.seenAt}, 0) < max(${events.startsAt} - ${OPENS_BEFORE}, ${lastNeeded})`,
+			),
+		)
+		.orderBy(asc(events.startsAt), asc(podMembers.id))
+		.limit(RUN_DEVICES + 1);
+	// Over the cap, the last member may be missing a device, so they wait for the next run.
+	const wait = rows.length > RUN_DEVICES ? rows[RUN_DEVICES].memberId : undefined;
+	const batch = rows.filter((r) => r.memberId !== wait);
+	if (!batch.length) return;
+	// Marked before sending, so a run that fails halfway can't tell anyone twice.
+	await d.update(podMembers).set({ chatAlertAt: now }).where(inArray(podMembers.id, [...new Set(batch.map((r) => r.memberId))]));
+	await send(batch.map((r) => r.endpoint), now);
+	console.log(`chat alert: ${batch.length} devices${wait ? ', more next hour' : ''}`);
+}

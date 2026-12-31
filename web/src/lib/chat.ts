@@ -2,6 +2,7 @@
 export const CHAT_MIN = 3;
 export const TEXT_MAX = 500;
 const HOUR = 3600;
+export const OPENS_BEFORE = 72 * HOUR;
 
 export type ChatState = 'early' | 'few' | 'open' | 'closed';
 
@@ -9,7 +10,7 @@ export type ChatState = 'early' | 'few' | 'open' | 'closed';
 export function chatState(ev: { startsAt: number; endsAt: number | null; hasTime: boolean }, people: number, started: boolean, now: number): ChatState {
 	const end = (ev.endsAt ?? ev.startsAt) + (ev.hasTime ? 0 : 24 * HOUR);
 	if (now >= end + 48 * HOUR) return 'closed';
-	if (now < ev.startsAt - 72 * HOUR) return 'early';
+	if (now < ev.startsAt - OPENS_BEFORE) return 'early';
 	return people >= CHAT_MIN || started ? 'open' : 'few';
 }
 

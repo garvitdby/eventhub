@@ -64,6 +64,13 @@
       "when": 1798705277679,
       "tag": "0008_push",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798706937339,
+      "tag": "0009_chat_alert",
+      "breakpoints": true
     }
   ]
 }
