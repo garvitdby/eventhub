@@ -79,9 +79,12 @@ export const eventPath = (e: { id: string; title: string }) => {
 export const placeName = (e: { venue: string | null; locality: string | null; city: string }) =>
 	[e.venue, e.locality].filter((x, i, a) => x && a.indexOf(x) === i).join(', ') || (isCity(e.city) ? CITIES[e.city].name : e.city);
 
+/** 125000 as 1,25,000. Not toLocaleString, for the reason in time.ts. */
+export const groupIN = (n: number) => String(n).replace(/(\d)(?=(\d\d)+\d$)/g, '$1,');
+
 /** null price means the source did not say: never show it as paid. */
 export const priceLabel = (e: { isFree: boolean; priceMin: number | null }) => {
 	if (e.isFree || e.priceMin === 0) return 'Free';
-	if (e.priceMin != null) return `From ₹${e.priceMin.toLocaleString('en-IN')}`;
+	if (e.priceMin != null) return `From ₹${groupIN(e.priceMin)}`;
 	return null;
 };

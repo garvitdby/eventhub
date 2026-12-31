@@ -4,21 +4,23 @@ export const DAY = 86400;
 
 export const nowSec = () => Math.floor(Date.now() / 1000);
 export const istDayStart = (t: number) => Math.floor((t + IST) / DAY) * DAY - IST;
-const istWeekday = (t: number) => new Date((t + IST) * 1000).getUTCDay(); // 0 = Sunday
+const ist = (t: number) => new Date((t + IST) * 1000); // read it with the getUTC methods
+const istWeekday = (t: number) => ist(t).getUTCDay(); // 0 = Sunday
 export const isWeekend = (t: number) => istWeekday(t) % 6 === 0;
 
-const f = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-IN', { timeZone: 'Asia/Kolkata', ...o });
-const weekdayF = f({ weekday: 'short' });
-const monthF = f({ month: 'short' });
-const longF = f({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-const timeF = f({ hour: 'numeric', minute: '2-digit', hour12: true });
+// No Intl here: the first formatter takes tens of ms of CPU, and a request gets 10. tests/time.test.ts checks these against Intl.
+const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const SHORT = MONTHS.map((m) => (m === 'September' ? 'Sept' : m.slice(0, 3)));
 
-const d = (t: number) => new Date(t * 1000);
-export const weekday = (t: number) => weekdayF.format(d(t));
-export const month = (t: number) => monthF.format(d(t));
-export const dayNum = (t: number) => new Date((t + IST) * 1000).getUTCDate();
-export const longDate = (t: number) => longF.format(d(t));
-export const clock = (t: number) => timeF.format(d(t)).replace(/\s?([ap])\.?m\.?/i, ' $1m').toLowerCase();
+export const weekday = (t: number) => DAYS[istWeekday(t)].slice(0, 3);
+export const month = (t: number) => SHORT[ist(t).getUTCMonth()];
+export const dayNum = (t: number) => ist(t).getUTCDate();
+export const longDate = (t: number) => `${DAYS[istWeekday(t)]}, ${dayNum(t)} ${MONTHS[ist(t).getUTCMonth()]} ${ist(t).getUTCFullYear()}`;
+export function clock(t: number) {
+	const h = ist(t).getUTCHours();
+	return `${h % 12 || 12}:${String(ist(t).getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`;
+}
 
 export function relativeDay(day: number, now: number) {
 	const diff = Math.round((day - istDayStart(now)) / DAY);
@@ -34,7 +36,7 @@ export function eventWhen(e: { startsAt: number; endsAt: number | null; hasTime:
 
 /** ISO 8601 in IST; date-only listings get a plain date. */
 export function isoIST(t: number, hasTime: boolean) {
-	const s = new Date((t + IST) * 1000).toISOString();
+	const s = ist(t).toISOString();
 	return hasTime ? `${s.slice(0, 19)}+05:30` : s.slice(0, 10);
 }
 

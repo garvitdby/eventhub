@@ -1,11 +1,11 @@
 ---
 import Cover from './Cover.astro';
-import type { Event } from '../lib/events';
+import type { TileEvent } from '../lib/events';
 import { CATEGORIES, CITIES, eventPath, isCity, placeName, priceLabel } from '../lib/site';
 import { eventWhen } from '../lib/time';
 
 interface Props {
-	event: Event;
+	event: TileEvent;
 	now: number;
 	/** Show the date, for grids not grouped by day. */
 	dated?: boolean;

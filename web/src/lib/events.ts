@@ -6,6 +6,12 @@ import { DAY, istDayStart, nowSec, whenWindow, type When } from './time';
 
 const e = schema.events;
 export type Event = typeof e.$inferSelect;
+/** What a poster tile shows. Descriptions are long, so lists leave them out. */
+const tile = {
+	id: e.id, title: e.title, category: e.category, city: e.city, startsAt: e.startsAt, endsAt: e.endsAt, hasTime: e.hasTime,
+	venue: e.venue, locality: e.locality, imageUrl: e.imageUrl, priceMin: e.priceMin, isFree: e.isFree,
+};
+export type TileEvent = Pick<Event, keyof typeof tile>;
 export type Price = 'free' | '500' | '1000';
 export const PRICES: Record<Price, string> = { free: 'Free', '500': 'Under ₹500', '1000': 'Under ₹1,000' };
 export const PAGE_SIZE = 40;
@@ -48,10 +54,25 @@ export async function listEvents(city: CitySlug, f: Filters) {
 	const now = nowSec();
 	const w = where(city, f, now);
 	const [rows, [{ total }]] = await Promise.all([
-		db().select().from(e).where(w).orderBy(sortKey(now), asc(e.startsAt), asc(e.title)).limit(PAGE_SIZE).offset((f.page - 1) * PAGE_SIZE),
+		db().select(tile).from(e).where(w).orderBy(sortKey(now), asc(e.startsAt), asc(e.title)).limit(PAGE_SIZE).offset((f.page - 1) * PAGE_SIZE),
 		db().select({ total: count() }).from(e).where(w),
 	]);
 	return { rows, total, now };
+}
+
+/** The next events in a city that have a poster. */
+export const posterEvents = (city: CitySlug, f: Omit<Filters, 'page'>, now: number, limit: number) =>
+	db()
+		.select(tile)
+		.from(e)
+		.where(and(where(city, { ...f, page: 1 }, now), ne(e.imageUrl, ''))) // also drops null
+		.orderBy(sortKey(now), asc(e.startsAt), asc(e.title))
+		.limit(limit);
+
+/** Upcoming events in each city. A city without any is missing. */
+export async function cityTotals(now: number) {
+	const rows = await db().select({ city: e.city, n: count() }).from(e).where(and(eq(e.status, 'active'), upcoming(now))).groupBy(e.city);
+	return Object.fromEntries(rows.map((r) => [r.city, r.n])) as Record<string, number>;
 }
 
 /** Events with a location, for the map. The total counts the ones without, too. */
@@ -88,7 +109,7 @@ export async function getEvent(id: string) {
 export async function related(ev: Event, limit = 4) {
 	const now = nowSec();
 	return db()
-		.select()
+		.select(tile)
 		.from(e)
 		.where(and(eq(e.city, ev.city), eq(e.category, ev.category), eq(e.status, 'active'), ne(e.id, ev.id), upcoming(now)))
 		.orderBy(sortKey(now), asc(e.startsAt))
@@ -98,7 +119,7 @@ export async function related(ev: Event, limit = 4) {
 /** Everything coming up in a city, soonest first. */
 export const upcomingIn = (city: CitySlug, now: number) =>
 	db()
-		.select()
+		.select(tile)
 		.from(e)
 		.where(and(eq(e.city, city), eq(e.status, 'active'), upcoming(now)))
 		.orderBy(sortKey(now), asc(e.startsAt), asc(e.title))

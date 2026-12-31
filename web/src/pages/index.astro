@@ -3,14 +3,14 @@ import Base from '../layouts/Base.astro';
 import EventTile from '../components/EventTile.astro';
 import Say from '../components/Say.astro';
 import Stage from '../components/Stage.astro';
-import { listEvents } from '../lib/events';
+import { posterEvents } from '../lib/events';
 import { CITY_SLUGS, cityList } from '../lib/site';
+import { nowSec } from '../lib/time';
 
-const lists = await Promise.all(CITY_SLUGS.map((slug) => listEvents(slug, { page: 1, when: 'week' })));
-const now = lists[0].now;
+const now = nowSec();
+const lists = await Promise.all(CITY_SLUGS.map((slug) => posterEvents(slug, { when: 'week' }, now, 40)));
 // Two from each city, with a poster and from different categories where possible.
-const picks = lists.flatMap(({ rows }) => {
-	const pool = rows.filter((e) => e.imageUrl);
+const picks = lists.flatMap((pool) => {
 	const first = pool.find((e) => e.startsAt >= now) ?? pool[0];
 	const second = pool.find((e) => e.category !== first?.category) ?? pool.find((e) => e !== first);
 	return [first, second].filter((e) => !!e);

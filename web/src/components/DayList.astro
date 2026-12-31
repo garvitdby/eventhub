@@ -1,17 +1,17 @@
 ---
 import EventTile from './EventTile.astro';
-import type { Event } from '../lib/events';
+import type { TileEvent } from '../lib/events';
 import { dayNum, istDayStart, month, relativeDay } from '../lib/time';
 
 interface Props {
-	events: Event[];
+	events: TileEvent[];
 	now: number;
 }
 const { events, now } = Astro.props;
 const today = istDayStart(now);
 
 // Events that already started are shown under today.
-const days = new Map<number, Event[]>();
+const days = new Map<number, TileEvent[]>();
 for (const e of events) {
 	const day = Math.max(istDayStart(e.startsAt), today);
 	days.set(day, [...(days.get(day) ?? []), e]);

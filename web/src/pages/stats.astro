@@ -2,6 +2,7 @@
 import { waitUntil } from 'cloudflare:workers';
 import Base from '../layouts/Base.astro';
 import { statsData } from '../lib/events';
+import { groupIN as num } from '../lib/site';
 import { buildStats, CLICK_DAYS, type StatsData } from '../lib/stats';
 import { clock, dayNum, month } from '../lib/time';
 
@@ -19,7 +20,6 @@ async function load(): Promise<StatsData> {
 
 const data = await load();
 const s = buildStats(data);
-const num = (n: number) => n.toLocaleString('en-IN');
 const when = (t: number) => `${dayNum(t)} ${month(t)}, ${clock(t)}`;
 Astro.response.headers.set('Cache-Control', 'public, max-age=300');
 ---
