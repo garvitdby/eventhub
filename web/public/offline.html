@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en-IN">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="robots" content="noindex" />
+		<meta name="theme-color" content="#ffebe5" />
+		<title>You're offline | EventHub</title>
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<style>
+			body {
+				display: grid;
+				place-content: center;
+				justify-items: center;
+				min-height: 100vh;
+				min-height: 100dvh;
+				margin: 0;
+				padding: 1.5rem;
+				box-sizing: border-box;
+				background: #ffebe5;
+				color: #3b182a;
+				font: 400 1rem/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+				text-align: center;
+			}
+			h1 {
+				margin: 1.5rem 0 0;
+				font-size: 2rem;
+				line-height: 1.1;
+				letter-spacing: -0.03em;
+			}
+			p {
+				max-width: 32ch;
+				margin: 0.75rem 0 1.5rem;
+				color: #7a4f61;
+			}
+			button {
+				min-height: 2.75rem;
+				padding: 0 1.5rem;
+				border: 0;
+				border-radius: 999px;
+				background: #d14508;
+				color: #fff;
+				font: inherit;
+				font-weight: 600;
+				cursor: pointer;
+			}
+			button:focus-visible {
+				outline: 3px solid #d14508;
+				outline-offset: 2px;
+			}
+		</style>
+	</head>
+	<body>
+		<img src="/favicon.svg" alt="" width="88" height="88" />
+		<h1>You're offline</h1>
+		<p>EventHub needs a connection to show events and circles.</p>
+		<button type="button" onclick="location.reload()">Try again</button>
+	</body>
+</html>

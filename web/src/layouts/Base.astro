@@ -29,7 +29,7 @@ const beacon = (env as { CF_BEACON_TOKEN?: string }).CF_BEACON_TOKEN;
 <html lang="en-IN">
 	<head>
 		<meta charset="utf-8" />
-		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 		<title>{title}</title>
 		<meta name="description" content={description} />
 		<link rel="canonical" href={canonical} />
@@ -47,6 +47,8 @@ const beacon = (env as { CF_BEACON_TOKEN?: string }).CF_BEACON_TOKEN;
 		<meta name="twitter:card" content="summary_large_image" />
 		<meta name="theme-color" content="#ffebe5" />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+		<link rel="manifest" href="/manifest.webmanifest" />
 		<link rel="preconnect" href="https://fonts.googleapis.com" />
 		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
 		<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400..800&display=swap" rel="stylesheet" />
@@ -74,6 +76,8 @@ const beacon = (env as { CF_BEACON_TOKEN?: string }).CF_BEACON_TOKEN;
 		</footer>
 		{beacon && <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon={JSON.stringify({ token: beacon })} />}
 		<script>
+			// Offline page only (public/sw.js). Not in dev, where it would stay on localhost for other projects.
+			if (import.meta.env.PROD) navigator.serviceWorker?.register('/sw.js').catch(() => {});
 			// The poster you open grows into the event page, where the browser supports it.
 			document.addEventListener('click', (e) => {
 				const cover = (e.target as Element).closest('.tile')?.querySelector<HTMLElement>('.cover');
