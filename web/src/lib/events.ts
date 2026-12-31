@@ -54,6 +54,23 @@ export async function listEvents(city: CitySlug, f: Filters) {
 	return { rows, total, now };
 }
 
+/** Events with a location, for the map. The total counts the ones without, too. */
+export async function mapEvents(city: CitySlug, f: Filters) {
+	const now = nowSec();
+	const w = where(city, f, now);
+	const [rows, [{ total }]] = await Promise.all([
+		db()
+			.select({ id: e.id, title: e.title, startsAt: e.startsAt, endsAt: e.endsAt, hasTime: e.hasTime, city: e.city, venue: e.venue, locality: e.locality, lat: sql<number>`${e.lat}`, lng: sql<number>`${e.lng}`, priceMin: e.priceMin, isFree: e.isFree })
+			.from(e)
+			.where(and(w, isNotNull(e.lat), isNotNull(e.lng)))
+			.orderBy(sortKey(now), asc(e.startsAt), asc(e.title))
+			.limit(500),
+		db().select({ total: count() }).from(e).where(w),
+	]);
+	return { rows, total, now };
+}
+export type MapEvent = Awaited<ReturnType<typeof mapEvents>>['rows'][number];
+
 export async function categoryCounts(city: CitySlug) {
 	const rows = await db()
 		.select({ category: e.category, n: count() })

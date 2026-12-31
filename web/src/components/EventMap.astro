@@ -1,0 +1,201 @@
+---
+import type { MapEvent } from '../lib/events';
+import { isApproximate } from '../lib/map';
+import { eventPath, placeName, priceLabel } from '../lib/site';
+import { eventWhen } from '../lib/time';
+
+interface Props {
+	events: MapEvent[];
+	/** Events matching the filters, with or without a location. */
+	total: number;
+	now: number;
+	cityName: string;
+	listHref: string;
+}
+const { events, total, now, cityName, listHref } = Astro.props;
+const missing = total - events.length;
+---
+
+<div class="event-map">
+	<div class="map-canvas" role="region" aria-label={`Map of events in ${cityName}`}></div>
+	<p class="map-status" role="status">Loading the map…</p>
+	<noscript><p class="map-status">The map needs JavaScript. <a href={listHref}>See the list instead</a></p></noscript>
+	<section class="map-panel" aria-labelledby="map-panel-title" hidden>
+		<div class="map-panel-head">
+			<h2 id="map-panel-title" tabindex="-1"></h2>
+			<button class="button" type="button">Close</button>
+		</div>
+		<ul>
+			{
+				events.map((e) => {
+					const rough = isApproximate(e);
+					const price = priceLabel(e);
+					return (
+						<li hidden data-lat={e.lat} data-lng={e.lng} data-rough={rough ? '' : undefined}>
+							<p class="map-when">{eventWhen(e, now)}</p>
+							<h3><a href={eventPath(e)}>{e.title}</a></h3>
+							<p>{placeName(e)}{price && `, ${price}`}</p>
+							{rough && <p class="map-rough">Approximate spot. Check the listing for the address.</p>}
+						</li>
+					);
+				})
+			}
+		</ul>
+	</section>
+</div>
+{
+	missing > 0 && (
+		<p class="map-note">
+			{missing === 1 ? "1 event isn't" : `${missing} events aren't`} on the map because the listing has no map position. <a href={listHref}>See every event in the list</a>
+		</p>
+	)
+}
+
+<script>
+	import type { Map as MapGL, Marker, StyleSpecification } from 'maplibre-gl';
+	import { cluster, mainArea } from '../lib/map';
+
+	const STYLE = 'https://tiles.openfreemap.org/styles/positron';
+	const PIN = 44; // px, also the smallest comfortable touch target
+	const root = document.querySelector<HTMLElement>('.event-map')!;
+	const status = root.querySelector<HTMLElement>('.map-status')!;
+	const panel = root.querySelector<HTMLElement>('.map-panel')!;
+	const heading = panel.querySelector('h2')!;
+	const events = [...panel.querySelectorAll('li')].map((li) => ({ li, lat: Number(li.dataset.lat), lng: Number(li.dataset.lng), rough: 'rough' in li.dataset }));
+
+	/** The site's peach colours on the plain grey style. Country and state borders are left out: a city map doesn't need them. */
+	function recolor(style: StyleSpecification) {
+		const fills: Record<string, string> = { background: '#fff6f2', landuse_residential: '#ffefe8', building: '#fbe3d9', park: '#e3efd9', landcover_wood: '#e3efd9', water: '#c5e3f3', road_area_pier: '#fff6f2' };
+		style.layers = style.layers.filter((l) => !l.id.startsWith('boundary_'));
+		for (const l of style.layers) {
+			const color = fills[l.id];
+			if (color) l.paint = { ...l.paint, [`${l.type}-color`]: color } as typeof l.paint;
+			if (l.id === 'building') l.paint = { ...l.paint, 'fill-outline-color': '#f3cbc0' } as typeof l.paint;
+		}
+		return style;
+	}
+
+	async function start() {
+		const [gl, { default: worker }, , style] = await Promise.all([
+			import('maplibre-gl'),
+			import('maplibre-gl/dist/maplibre-gl-worker.mjs?url'),
+			// As a link: Astro would add an imported stylesheet to the list view, too.
+			import('maplibre-gl/dist/maplibre-gl.css?url').then(({ default: href }) => {
+				const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href });
+				return new Promise((resolve, reject) => {
+					link.onload = resolve;
+					link.onerror = reject;
+					document.head.appendChild(link);
+				});
+			}),
+			fetch(STYLE, { signal: AbortSignal.timeout(15_000) }).then((r) => {
+				if (!r.ok) throw new Error(`Map style: ${r.status}`);
+				return r.json() as Promise<StyleSpecification>;
+			}),
+		]);
+		gl.setWorkerUrl(worker);
+		const map: MapGL = new gl.Map({
+			container: root.querySelector<HTMLElement>('.map-canvas')!,
+			style: recolor(style),
+			bounds: mainArea(events),
+			fitBoundsOptions: { padding: PIN, maxZoom: 14 },
+			minZoom: 7,
+			maxZoom: 18,
+			dragRotate: false,
+			touchPitch: false,
+			pitchWithRotate: false,
+		});
+		map.touchZoomRotate.disableRotation();
+		map.keyboard.disableRotation();
+		map.addControl(new gl.NavigationControl({ showCompass: false }), 'top-right');
+		status.hidden = true;
+
+		let ready = false;
+		map.once('load', () => {
+			ready = true;
+			status.hidden = true;
+		});
+		map.on('error', () => {
+			if (ready) return;
+			status.textContent = "The map background isn't loading. The pins still work.";
+			status.hidden = false;
+		});
+
+		let pins: { marker: Marker; button: HTMLButtonElement; ids: number[] }[] = [];
+		let opened: number[] = [];
+
+		function close(refocus: boolean) {
+			if (panel.hidden) return;
+			panel.hidden = true;
+			const pin = pins.find((p) => p.ids.includes(opened[0]));
+			opened = [];
+			pins.forEach((p) => p.button.removeAttribute('aria-current'));
+			if (refocus) pin?.button.focus();
+		}
+
+		function open(pin: (typeof pins)[number]) {
+			opened = pin.ids;
+			events.forEach(({ li }, i) => (li.hidden = !pin.ids.includes(i)));
+			heading.textContent = pin.ids.length === 1 ? '1 event here' : `${pin.ids.length} events here`;
+			panel.hidden = false;
+			panel.scrollTop = 0;
+			pins.forEach((p) => p.button.removeAttribute('aria-current'));
+			pin.button.setAttribute('aria-current', 'true');
+			heading.focus();
+			// Move the map if the panel covers the pin.
+			const [a, b, box] = [pin.button.getBoundingClientRect(), panel.getBoundingClientRect(), root.getBoundingClientRect()];
+			if (a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top) {
+				const wide = b.width < box.width / 2;
+				map.panTo(pin.marker.getLngLat(), { offset: wide ? [b.width / 2, 0] : [0, (b.top - box.bottom) / 2] });
+			}
+		}
+
+		function choose(pin: (typeof pins)[number]) {
+			const at = pin.ids.map((i) => events[i]);
+			const [w, s, e, n] = [Math.min(...at.map((p) => p.lng)), Math.min(...at.map((p) => p.lat)), Math.max(...at.map((p) => p.lng)), Math.max(...at.map((p) => p.lat))];
+			const samePlace = e - w < 0.0005 && n - s < 0.0005; // about 50 m
+			if (samePlace || map.getZoom() >= 16) return open(pin);
+			close(false);
+			map.fitBounds([w, s, e, n], { padding: PIN * 1.5, maxZoom: 16 });
+		}
+
+		function draw() {
+			const focused = pins.find((p) => p.button === document.activeElement)?.ids[0];
+			pins.forEach((p) => p.marker.remove());
+			pins = cluster(events.map((p) => map.project([p.lng, p.lat])), PIN).map((ids) => {
+				const first = events[ids[0]];
+				const button = document.createElement('button');
+				button.type = 'button';
+				button.className = 'map-pin';
+				button.classList.toggle('rough', ids.every((i) => events[i].rough));
+				button.setAttribute('aria-label', ids.length === 1 ? first.li.querySelector('h3')!.textContent! : `${ids.length} events`);
+				const dot = button.appendChild(document.createElement('span'));
+				if (ids.length > 1) dot.textContent = String(ids.length);
+				const pin = { marker: new gl.Marker({ element: button }).setLngLat([first.lng, first.lat]).addTo(map), button, ids };
+				button.addEventListener('click', (ev) => {
+					ev.stopPropagation();
+					choose(pin);
+				});
+				return pin;
+			});
+			// Zooming redraws the pins, so put keyboard focus back where it was.
+			if (focused !== undefined) pins.find((p) => p.ids.includes(focused))?.button.focus({ preventScroll: true });
+			if (opened.length) pins.find((p) => p.ids.includes(opened[0]))?.button.setAttribute('aria-current', 'true');
+		}
+		draw();
+		map.on('zoomend', draw);
+		map.on('resize', draw);
+		map.on('click', () => close(false));
+		panel.querySelector('button')!.addEventListener('click', () => close(true));
+		root.addEventListener('keydown', (e) => e.key === 'Escape' && close(true));
+	}
+
+	start().catch((e) => {
+		console.warn(e);
+		status.textContent = "The map didn't load. ";
+		const link = status.appendChild(document.createElement('a'));
+		link.textContent = 'See the list instead';
+		link.href = document.querySelector<HTMLAnchorElement>('.view-switch a')!.href;
+		status.hidden = false;
+	});
+</script>

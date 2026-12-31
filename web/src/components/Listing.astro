@@ -1,7 +1,8 @@
 ---
 import DayList from './DayList.astro';
+import EventMap from './EventMap.astro';
 import Icon from './Icon.astro';
-import { categoryCounts, listEvents, PAGE_SIZE, PRICES, type Filters, type Price } from '../lib/events';
+import { categoryCounts, listEvents, mapEvents, PAGE_SIZE, PRICES, type Filters, type Price } from '../lib/events';
 import { CATEGORIES, CITIES, CITY_SLUGS, type CitySlug } from '../lib/site';
 import { isWhen, WHEN } from '../lib/time';
 
@@ -15,6 +16,7 @@ const cityInfo = CITIES[city];
 
 const area = q.get('area') ?? undefined;
 const price = q.get('price');
+const view = q.get('view') === 'map' ? 'map' : undefined;
 const f: Filters = {
 	category,
 	when: isWhen(q.get('when')) ? (q.get('when') as Filters['when']) : undefined,
@@ -23,12 +25,14 @@ const f: Filters = {
 	page: Math.min(Math.max(1, Number.parseInt(q.get('page') ?? '1') || 1), 50),
 };
 
-const [{ rows, total, now }, counts] = await Promise.all([listEvents(city, f), categoryCounts(city)]);
+const [list, map, counts] = await Promise.all([view ? null : listEvents(city, f), view ? mapEvents(city, f) : null, categoryCounts(city)]);
+const { total, now } = (list ?? map)!;
+const rows = list?.rows ?? [];
 
 /** Link to this listing with one filter changed. Changing a filter resets the page. */
-function href(change: Partial<Record<'when' | 'area' | 'price' | 'page', string | undefined>>, path = Astro.url.pathname) {
+function href(change: Partial<Record<'when' | 'area' | 'price' | 'page' | 'view', string | undefined>>, path = Astro.url.pathname) {
 	const p = new URLSearchParams();
-	const merged = { when: f.when, area: f.area, price: f.price, ...('page' in change ? {} : { page: undefined }), ...change };
+	const merged = { when: f.when, area: f.area, price: f.price, view, ...('page' in change ? {} : { page: undefined }), ...change };
 	for (const [k, v] of Object.entries(merged)) if (v) p.set(k, v);
 	const s = p.toString();
 	return s ? `${path}?${s}` : path;
@@ -76,12 +80,24 @@ const menus: { label: string; set: boolean; options: Option[] }[] = [
 				</details>
 			))
 		}
+		<div class="view-switch" role="group" aria-label="View">
+			<a href={href({ view: undefined })} aria-current={!view ? 'true' : undefined}>List</a>
+			<a href={href({ view: 'map' })} aria-current={view ? 'true' : undefined}>Map</a>
+		</div>
 	</div>
 	{f.price && <p class="filter-note">Many listings don't state a price, so they are left out when you filter by price.</p>}
 </nav>
 
 {
-	rows.length ? (
+	map?.rows.length ? (
+		<EventMap events={map.rows} total={total} now={now} cityName={cityInfo.name} listHref={href({ view: undefined })} />
+	) : map && total ? (
+		<div class="empty-state">
+			<h2>None of these events can go on the map</h2>
+			<p>Their listings have no map position.</p>
+			<a class="button" href={href({ view: undefined })}>See them in the list</a>
+		</div>
+	) : rows.length ? (
 		<>
 			<DayList events={rows} now={now} />
 			{shown < total && (

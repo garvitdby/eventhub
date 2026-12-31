@@ -25,6 +25,13 @@ export function relativeDay(day: number, now: number) {
 	return diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : weekday(day);
 }
 
+/** "Fri 2 Jan, 7:00 pm", or only the time where the date is shown elsewhere. Null = nothing to say. */
+export function eventWhen(e: { startsAt: number; endsAt: number | null; hasTime: boolean }, now: number, dated = true) {
+	if (e.startsAt < istDayStart(now)) return e.endsAt ? `Until ${dayNum(e.endsAt)} ${month(e.endsAt)}` : 'Now on';
+	const time = e.hasTime ? clock(e.startsAt) : null;
+	return dated ? [`${weekday(e.startsAt)} ${dayNum(e.startsAt)} ${month(e.startsAt)}`, time].filter(Boolean).join(', ') : time;
+}
+
 /** ISO 8601 in IST; date-only listings get a plain date. */
 export function isoIST(t: number, hasTime: boolean) {
 	const s = new Date((t + IST) * 1000).toISOString();

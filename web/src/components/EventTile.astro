@@ -2,7 +2,7 @@
 import Cover from './Cover.astro';
 import type { Event } from '../lib/events';
 import { CATEGORIES, CITIES, eventPath, isCity, placeName, priceLabel } from '../lib/site';
-import { clock, dayNum, istDayStart, month, weekday } from '../lib/time';
+import { eventWhen } from '../lib/time';
 
 interface Props {
 	event: Event;
@@ -18,11 +18,7 @@ interface Props {
 const { event: e, now, dated = false, cityOnly = false, level = 3, note } = Astro.props;
 const Title = `h${level}` as 'h3';
 const price = priceLabel(e);
-const started = e.startsAt < istDayStart(now);
-const day = `${weekday(e.startsAt)} ${dayNum(e.startsAt)} ${month(e.startsAt)}`;
-const time = e.hasTime && !started ? clock(e.startsAt) : null;
-const until = started && e.endsAt ? `Until ${dayNum(e.endsAt)} ${month(e.endsAt)}` : null;
-const when = started ? (until ?? 'Now on') : dated ? [day, time].filter(Boolean).join(', ') : time;
+const when = eventWhen(e, now, dated);
 const place = cityOnly && isCity(e.city) ? CITIES[e.city].name : placeName(e);
 ---
 
