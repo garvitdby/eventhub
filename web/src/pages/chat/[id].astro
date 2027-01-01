@@ -1,0 +1,101 @@
+---
+import ChatLog from '../../components/ChatLog.astro';
+import Safety from '../../components/Safety.astro';
+import Base from '../../layouts/Base.astro';
+import { readMessage, TEXT_MAX } from '../../lib/chat';
+import { chatLimit, textField } from '../../lib/guard';
+import { anyEvent } from '../../lib/moderation';
+import { block, PERSON_REASONS, report } from '../../lib/safety';
+import { eventPath } from '../../lib/site';
+import { alertAdmin } from '../../lib/telegram';
+import { chatFor, endChat, linesIn, sendLine, theirLine } from '../../lib/waves';
+
+const id = Astro.params.id ?? '';
+const here = `/chat/${id}`;
+const user = Astro.locals.user;
+if (!user) return Astro.redirect(`/login?next=${encodeURIComponent(here)}`, 303);
+const chat = await chatFor(user, id);
+if (!chat) return Astro.redirect('/account?chat=gone', 303); // ended, blocked or never theirs: all look the same
+
+const { me, them } = chat;
+let problem: string | undefined;
+let chatProblem: string | undefined;
+let draft = '';
+if (Astro.request.method === 'POST') {
+	const form = await Astro.request.formData();
+	const action = form.get('action');
+	if (action === 'end') {
+		if (form.get('confirm') === 'on') {
+			await endChat(chat);
+			return Astro.redirect('/account?chat=ended', 303);
+		}
+		problem = 'The chat was not ended. Tick the box to confirm.';
+		Astro.response.status = 422;
+	} else if (action === 'send') {
+		const { text, error } = readMessage(form.get('text'), true);
+		if (!error && (await chatLimit('send', user.id))) {
+			await sendLine(chat, text);
+			return Astro.redirect(`${here}#write`, 303);
+		}
+		draft = text;
+		chatProblem = error ?? "You're sending messages too fast. Wait a minute and try again.";
+		Astro.response.status = error ? 422 : 429;
+	} else if (action === 'block' || action === 'report') {
+		if (await chatLimit('safety', user.id)) {
+			if (action === 'report') {
+				const reason = textField(form, 'reason', 20);
+				if (!Object.hasOwn(PERSON_REASONS, reason)) return new Response('Bad request', { status: 400 });
+				const about = Number(form.get('message'));
+				const quote = Number.isSafeInteger(about) && about > 0 ? await theirLine(chat, about) : undefined;
+				if (await report(user.id, them, chat.eventId, reason, textField(form, 'note', 500), quote)) alertAdmin('person');
+			}
+			const blocked = action === 'block' || form.get('block') === 'on';
+			if (blocked) await block(user.id, them);
+			return Astro.redirect(blocked ? `/account?chat=${action === 'report' ? 'reported' : 'blocked'}` : `${here}?done=report`, 303);
+		}
+		problem = 'Too many attempts. Wait a minute and try again.';
+		Astro.response.status = 429;
+	} else return new Response('Bad request', { status: 400 });
+}
+const [list, ev] = await Promise.all([linesIn(chat), anyEvent(chat.eventId)]);
+const done = Astro.url.searchParams.get('done') === 'report' && 'Thanks. A moderator will look at your report.';
+---
+
+<Base title="Your chat | EventHub" description="A private chat." noindex>
+	<div class="page-head">
+		<h1>Chat with {them.name}</h1>
+		{ev && ev.status !== 'hidden' && <p>You both waved in your circle for <a href={eventPath(ev)}>{ev.title}</a>.</p>}
+	</div>
+	{problem && <p class="notice error" role="alert">{problem}</p>}
+	{!problem && done && <p class="notice" role="status">{done}</p>}
+	<div class="room direct">
+		<section class="account-section chat" id="chat">
+			<h2>Messages</h2>
+			<ChatLog list={list} userId={user.id} action={here} others={[them]} poll={`${here}/messages`} />
+			<form method="post" action={`${here}#write`} class="form" id="write">
+				{chatProblem && <p class="notice error" role="alert" id="text-error">{chatProblem}</p>}
+				<div class="field">
+					<label for="text">Message</label>
+					<textarea id="text" name="text" rows="3" required maxlength={TEXT_MAX} aria-describedby={chatProblem ? 'text-error chat-hint' : 'chat-hint'} aria-invalid={chatProblem ? 'true' : undefined}>{draft}</textarea>
+				</div>
+				<button class="button primary" name="action" value="send">Send</button>
+				<p class="fine" id="chat-hint">Only the two of you can read this. You appear as {me.name}. You can share a phone number, email or handle, but not links. New messages appear every few seconds.</p>
+			</form>
+		</section>
+		<div class="room-foot">
+			<section class="account-section">
+				<h2>Stay safe</h2>
+				<p>We don't check who people are. Share your number only if you're comfortable, meet in a public place, and don't send anyone money. In an emergency in India, call 112.</p>
+				<Safety id={chat.id} name={them.name} action={here} />
+			</section>
+			<section class="account-section">
+				<h2>End this chat</h2>
+				<p>A chat is erased 90 days after its last message. You can end it sooner. If something was wrong, report it first, because we can't see the messages afterwards.</p>
+				<form method="post" action={here} class="form">
+					<label class="check"><input type="checkbox" name="confirm" required /><span>Erase this chat for both of us. This can't be undone.</span></label>
+					<button class="button" name="action" value="end">End chat</button>
+				</form>
+			</section>
+		</div>
+	</div>
+</Base>

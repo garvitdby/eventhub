@@ -12,6 +12,7 @@ import { deleteUser } from '../../lib/session';
 import { myEvents, RSVPS } from '../../lib/rsvp';
 import { blocksBy, unblock } from '../../lib/safety';
 import { longDate, nowSec } from '../../lib/time';
+import { chatsOf } from '../../lib/waves';
 
 const user = Astro.locals.user;
 if (!user) return Astro.redirect('/login?next=/account', 303);
@@ -31,12 +32,18 @@ if (Astro.request.method === 'POST') {
 	problem = 'Your account was not deleted. Tick the box to confirm.';
 	Astro.response.status = 422;
 }
-const [profile, mine, claims, groups, blocked] = await Promise.all([getProfile(user.id), myEvents(user.id), claimsBy(user.email), groupsOf(user.id), blocksBy(user.id)]);
+const [profile, mine, claims, groups, blocked, chats] = await Promise.all([getProfile(user.id), myEvents(user.id), claimsBy(user.email), groupsOf(user.id), blocksBy(user.id), chatsOf(user)]);
 const now = nowSec();
 const past = mine.filter((m) => isOver(m.event, now));
 const coming = mine.filter((m) => !past.includes(m)).reverse();
 const answers = profile && toAnswers(profile);
-const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erased.', 'taken-down': 'Your event is taken down.' }[Astro.url.searchParams.get('profile') ?? Astro.url.searchParams.get('event') ?? ''];
+const chatDone = {
+	ended: 'The chat is erased for both of you.',
+	gone: 'That chat is no longer available.',
+	blocked: "Blocked. You won't see each other in circles, and your chat is closed.",
+	reported: 'Thanks. A moderator will look at your report. You blocked them, and your chat is closed.',
+}[Astro.url.searchParams.get('chat') ?? ''];
+const done = chatDone ?? { saved: 'Your profile is saved.', cleared: 'Your answers are erased.', 'taken-down': 'Your event is taken down.' }[Astro.url.searchParams.get('profile') ?? Astro.url.searchParams.get('event') ?? ''];
 ---
 
 <Base title="Your account | EventHub" description="Your EventHub account." noindex>
@@ -71,6 +78,19 @@ const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erase
 				<ul class="claims">
 					{groups.map((g) => (
 						<li><a href={`/group/${g.event.id}`}>{g.event.title}</a><span class="fine">{longDate(g.event.startsAt)}. You appear as {g.name}.</span></li>
+					))}
+				</ul>
+			</section>
+		)
+	}
+
+	{
+		chats.length > 0 && (
+			<section class="account-section" id="chats">
+				<h2>Your chats</h2>
+				<ul class="claims">
+					{chats.map((c) => (
+						<li><a href={`/chat/${c.id}`}>{c.them.name}</a><span class="fine">Last active {longDate(c.lastAt)}. You appear as {c.me.name}.</span></li>
 					))}
 				</ul>
 			</section>
@@ -160,7 +180,7 @@ const done = { saved: 'Your profile is saved.', cleared: 'Your answers are erase
 		<form method="post" action="/account" class="form">
 			<label class="check">
 				<input type="checkbox" name="confirm" required />
-				<span>Erase my account, profile, saved events, circles, messages and event claims, and sign me out everywhere. This can't be undone.</span>
+				<span>Erase my account, profile, saved events, circles, chats, messages and event claims, and sign me out everywhere. This can't be undone.</span>
 			</label>
 			<button class="button" name="action" value="delete">Delete account</button>
 		</form>

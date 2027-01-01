@@ -5,10 +5,10 @@ import { PERSON_REASONS } from '../lib/safety';
 import { clock, dayNum, isoIST, month } from '../lib/time';
 
 interface Props {
-	list: Message[];
+	list: Pick<Message, 'id' | 'userId' | 'personKey' | 'name' | 'text' | 'createdAt'>[];
 	userId: string;
 	action: string;
-	/** The other people in the circle, in the order that gives each one a face. */
+	/** The other people in the chat, in the order that gives each one a face. */
 	others: { personKey: string }[];
 }
 const { list, userId, action, others } = Astro.props;

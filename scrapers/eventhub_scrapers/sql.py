@@ -32,6 +32,11 @@ def erase_old_groups(now: int) -> str:
             f"(SELECT id FROM events WHERE COALESCE(ends_at, starts_at) < {now - 30 * 86400});")
 
 
+def erase_old_chats(now: int) -> str:
+    # 1:1 chats, 90 days after their last message. The messages go too (ON DELETE CASCADE).
+    return f"DELETE FROM chats WHERE last_at < {now - 90 * 86400};"
+
+
 def archive_past(now: int) -> str:
     # Date-only events are stored as midnight IST and last until the end of their final day.
     return (f"UPDATE events SET status = 'archived', updated_at = {now} "

@@ -1,6 +1,7 @@
 ---
 import Face from '../../components/Face.astro';
-import Messages from '../../components/Messages.astro';
+import ChatLog from '../../components/ChatLog.astro';
+import Safety from '../../components/Safety.astro';
 import Circle from '../../components/Circle.astro';
 import Notify from '../../components/Notify.astro';
 import Base from '../../layouts/Base.astro';
@@ -17,6 +18,7 @@ import { block, PERSON_REASONS, report } from '../../lib/safety';
 import { CATEGORIES, eventPath } from '../../lib/site';
 import { alertAdmin } from '../../lib/telegram';
 import { longDate, nowSec } from '../../lib/time';
+import { chatsOf, unwave, wave, wavesFrom } from '../../lib/waves';
 
 const id = Astro.params.id ?? '';
 const ev = /^[a-f0-9]{8,32}$/.test(id) ? await getEvent(id) : undefined;
@@ -66,6 +68,12 @@ if (Astro.request.method === 'POST') {
 		}
 		problem = 'Use a name of up to 30 characters, without links, emails or phone numbers.';
 		Astro.response.status = 422;
+	} else if (action === 'wave' || action === 'unwave') {
+		const person = group?.others.find((m) => m.id === form.get('member'));
+		if (!group || !person) return Astro.redirect(here, 303);
+		await (action === 'wave' ? wave : unwave)(group.memberId, person.id);
+		const opened = action === 'wave' && (await chatsOf(user)).find((c) => c.them.personKey === person.personKey);
+		return Astro.redirect(opened ? `/chat/${opened.id}` : here, 303);
 	} else if (action === 'block' || action === 'report') {
 		// A message can be reported after its sender has left the group.
 		const about = Number(form.get('message'));
@@ -84,6 +92,8 @@ if (Astro.request.method === 'POST') {
 if (!group && !problem) return Astro.redirect(back, 303);
 if (group) seen(group.memberId);
 const chat = group && (state === 'open' || state === 'closed') ? await messagesIn(group.podId, group.avoid) : [];
+const waved = group ? await wavesFrom(group.memberId) : new Set<string>();
+const chatWith = new Map(group ? (await chatsOf(user)).map((c) => [c.them.personKey, c.id]) : []);
 const done = { block: "Blocked. You won't see each other in circles.", report: 'Thanks. A moderator will look at your report.' }[Astro.url.searchParams.get('done') ?? ''];
 ---
 
@@ -102,34 +112,27 @@ const done = { block: "Blocked. You won't see each other in circles.", report: '
 					<Circle people={group.others.length + 1} />
 					<h2>{group.others.length ? `${group.others.length + 1} people` : "You're the first one here"}</h2>
 					{group.others.length === 0 && <p>We'll add people here as they join. Check back closer to the event.</p>}
+					{group.others.length > 0 && <p>Want to talk to just one person? Wave at them. If they wave back, a private chat opens for the two of you.</p>}
 					{group.others.map((m, i) => (
 						<article class="card">
 							<h3 class="who"><Face i={i + 1} />{m.name}</h3>
 							{m.shared.length > 0 && <p>You both like {m.shared.map((c) => CATEGORIES[c]).filter(Boolean).join(', ')}</p>}
-							<details>
-								<summary>Block or report<span class="sr-only"> {m.name}</span></summary>
-								<form method="post" action={here} class="actions">
+							{chatWith.has(m.personKey) ? (
+								<p><a class="button" href={`/chat/${chatWith.get(m.personKey)}`}>Open your chat<span class="sr-only"> with {m.name}</span></a></p>
+							) : (
+								<form method="post" action={here} class="wave">
 									<input type="hidden" name="member" value={m.id} />
-									<button class="button" name="action" value="block">Block {m.name}</button>
+									{waved.has(m.id) ? (
+										<>
+											<p class="fine">You waved. {m.name} will only know if they wave too.</p>
+											<button class="button" name="action" value="unwave">Take back<span class="sr-only"> your wave to {m.name}</span></button>
+										</>
+									) : (
+										<button class="button" name="action" value="wave">Wave<span class="sr-only"> at {m.name}</span></button>
+									)}
 								</form>
-								<p class="fine">You won't see each other, or be put in a circle together again.</p>
-								<form method="post" action={here} class="form group-report">
-									<input type="hidden" name="member" value={m.id} />
-									<div class="field">
-										<label for={`reason-${m.id}`}>What's wrong?</label>
-										<select id={`reason-${m.id}`} name="reason" required>
-											<option value="">Choose a reason</option>
-											{Object.entries(PERSON_REASONS).map(([value, label]) => <option value={value}>{label}</option>)}
-										</select>
-									</div>
-									<div class="field">
-										<label for={`note-${m.id}`}>Details (optional)</label>
-										<textarea id={`note-${m.id}`} name="note" rows="3" maxlength="500" />
-									</div>
-									<label class="check"><input type="checkbox" name="block" checked /><span>Also block {m.name}</span></label>
-									<button class="button" name="action" value="report">Report {m.name}</button>
-								</form>
-							</details>
+							)}
+							<Safety id={m.id} name={m.name} action={here} />
 						</article>
 					))}
 					<p class="card who"><Face i={0} /><span>You appear as <strong>{group.name}</strong>.</span></p>
@@ -140,7 +143,7 @@ const done = { block: "Blocked. You won't see each other in circles.", report: '
 					{state === 'few' && <p>Chat opens when your circle has {CHAT_MIN} people.</p>}
 					{state === 'closed' && <p>This chat is closed. Messages are deleted 30 days after the event.</p>}
 					{(state === 'open' || chat.length > 0) && (
-						<ol class="messages" role="log" aria-label="Messages" tabindex="0" data-poll={state === 'open' ? `${here}/messages` : undefined}><Messages list={chat} userId={user.id} action={here} others={group.others} /></ol>
+						<ChatLog list={chat} userId={user.id} action={here} others={group.others} poll={state === 'open' ? `${here}/messages` : undefined} />
 					)}
 					{state === 'open' && (
 						<form method="post" action={`${here}#write`} class="form" id="write">
@@ -170,33 +173,3 @@ const done = { block: "Blocked. You won't see each other in circles.", report: '
 		)
 	}
 </Base>
-
-<script>
-	// Adds new messages while the page is visible. Without JavaScript, reloading does the same.
-	const list = document.querySelector<HTMLElement>('[data-poll]');
-	if (list) {
-		list.scrollTop = list.scrollHeight;
-		let busy = false;
-		const check = async () => {
-			if (document.hidden || busy) return;
-			busy = true;
-			try {
-				const last = list.querySelector<HTMLElement>('li:last-of-type')?.dataset.id ?? '0';
-				const r = await fetch(`${list.dataset.poll}?after=${last}`);
-				// Signed out, or no longer in the group.
-				if (r.redirected || r.status === 404) clearInterval(timer);
-				else if (r.ok) {
-					const html = (await r.text()).trim();
-					const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
-					if (html) list.insertAdjacentHTML('beforeend', html);
-					if (html && atEnd) list.scrollTop = list.scrollHeight;
-				}
-			} catch {
-				// Offline: try again next time.
-			}
-			busy = false;
-		};
-		const timer = setInterval(check, 10_000);
-		document.addEventListener('visibilitychange', check);
-	}
-</script>

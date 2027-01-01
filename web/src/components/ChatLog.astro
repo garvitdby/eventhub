@@ -1,0 +1,42 @@
+---
+import type { ComponentProps } from 'astro/types';
+import Messages from './Messages.astro';
+
+interface Props extends ComponentProps<typeof Messages> {
+	/** Address that returns new messages. Leave out once the chat is closed. */
+	poll?: string;
+}
+const { poll, ...messages } = Astro.props;
+---
+
+<ol class="messages" role="log" aria-label="Messages" tabindex="0" data-poll={poll}><Messages {...messages} /></ol>
+
+<script>
+	// Adds new messages while the page is visible. Without JavaScript, reloading does the same.
+	const list = document.querySelector<HTMLElement>('[data-poll]');
+	if (list) {
+		list.scrollTop = list.scrollHeight;
+		let busy = false;
+		const check = async () => {
+			if (document.hidden || busy) return;
+			busy = true;
+			try {
+				const last = list.querySelector<HTMLElement>('li:last-of-type')?.dataset.id ?? '0';
+				const r = await fetch(`${list.dataset.poll}?after=${last}`);
+				// Signed out, or no longer in the chat.
+				if (r.redirected || r.status === 404) clearInterval(timer);
+				else if (r.ok) {
+					const html = (await r.text()).trim();
+					const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+					if (html) list.insertAdjacentHTML('beforeend', html);
+					if (html && atEnd) list.scrollTop = list.scrollHeight;
+				}
+			} catch {
+				// Offline: try again next time.
+			}
+			busy = false;
+		};
+		const timer = setInterval(check, 10_000);
+		document.addEventListener('visibilitychange', check);
+	}
+</script>

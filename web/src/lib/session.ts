@@ -10,6 +10,7 @@ import { devicesOf } from './push';
 import { allRsvps } from './rsvp';
 import { blocksBy, personKey, reportsBy, sha256Hex as hash, suspension } from './safety';
 import { DAY, nowSec } from './time';
+import { directData } from './waves';
 
 const { users, sessions } = schema;
 export type User = typeof users.$inferSelect;
@@ -76,8 +77,8 @@ export async function signOut(cookies: AstroCookies) {
 /** Everything stored about a user, for the download. */
 export async function exportUser(user: User) {
 	const iso = (t: number) => new Date(t * 1000).toISOString();
-	const [profile, rsvps, claims, groups, messages, blocked, reports, suspended, devices] = await Promise.all([
-		getProfile(user.id), allRsvps(user.id), claimsBy(user.email), allGroups(user.id), messagesBy(user.id), blocksBy(user.id), reportsBy(user.id), personKey(user).then(suspension), devicesOf(user.id),
+	const [profile, rsvps, claims, groups, messages, blocked, reports, suspended, devices, direct] = await Promise.all([
+		getProfile(user.id), allRsvps(user.id), claimsBy(user.email), allGroups(user.id), messagesBy(user.id), blocksBy(user.id), reportsBy(user.id), personKey(user).then(suspension), devicesOf(user.id), directData(user.id),
 	]);
 	const rows = await db().select({ createdAt: sessions.createdAt, expiresAt: sessions.expiresAt }).from(sessions).where(eq(sessions.userId, user.id));
 	return {
@@ -87,6 +88,8 @@ export async function exportUser(user: User) {
 		groups: groups.map((g) => ({ ...g, joinedAt: iso(g.joinedAt), lastOpenedAt: g.lastOpenedAt && iso(g.lastOpenedAt) })),
 		notifications: devices.map((n) => ({ ...n, createdAt: iso(n.createdAt) })),
 		messages: messages.map((m) => ({ ...m, createdAt: iso(m.createdAt) })),
+		chats: direct.chats.map((c) => ({ ...c, createdAt: iso(c.createdAt), messages: c.messages.map((m) => ({ ...m, createdAt: iso(m.createdAt) })) })),
+		waves: direct.waves.map((w) => ({ ...w, createdAt: iso(w.createdAt) })),
 		blocked: blocked.map((b) => ({ name: b.name, createdAt: iso(b.createdAt) })),
 		reportsMade: reports.map((r) => ({ ...r, createdAt: iso(r.createdAt) })),
 		suspension: suspended ? { reason: suspended.reason, createdAt: iso(suspended.createdAt) } : null,
@@ -98,7 +101,7 @@ export async function exportUser(user: User) {
 	};
 }
 
-/** Delete the account and any claims made with its email. Sessions, notifications, the profile, RSVPs, groups, messages and blocks go with it through their foreign keys. */
+/** Delete the account and any claims made with its email. Sessions, notifications, the profile, RSVPs, groups, waves, chats, messages and blocks go with it through their foreign keys. */
 export async function deleteUser(cookies: AstroCookies, user: User) {
 	const d = db();
 	await d.batch([...eraseClaimsBy(user.email), d.delete(users).where(eq(users.id, user.id)), dropEmptyPods()]);

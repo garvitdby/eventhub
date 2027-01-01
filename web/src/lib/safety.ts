@@ -1,10 +1,10 @@
-import { and, asc, count, desc, eq, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { dropEmptyPods } from './groups';
 import type { User } from './session';
 import { nowSec } from './time';
 
-const { blocks, events, messages, podMembers, suspensions, userReports } = schema;
+const { blocks, chats, events, messages, podMembers, suspensions, userReports, waves } = schema;
 
 export const PERSON_REASONS: Record<string, string> = {
 	harassment: 'Harassment or threats',
@@ -31,8 +31,16 @@ export interface Target {
 	name: string;
 }
 
-export const block = (userId: string, t: Target) =>
-	db().insert(blocks).values({ blockerId: userId, blockedKey: t.personKey, name: t.name, createdAt: nowSec() }).onConflictDoNothing();
+/** Blocking hides their chat from both people and takes back any wave between them. */
+export const block = (userId: string, t: Target) => {
+	const d = db();
+	const me = d.select({ id: podMembers.id }).from(podMembers).where(eq(podMembers.userId, userId));
+	const them = d.select({ id: podMembers.id }).from(podMembers).where(eq(podMembers.personKey, t.personKey));
+	return d.batch([
+		d.insert(blocks).values({ blockerId: userId, blockedKey: t.personKey, name: t.name, createdAt: nowSec() }).onConflictDoNothing(),
+		d.delete(waves).where(or(and(inArray(waves.fromMember, me), inArray(waves.toMember, them)), and(inArray(waves.fromMember, them), inArray(waves.toMember, me)))),
+	]);
+};
 
 export const unblock = (userId: string, id: number) => db().delete(blocks).where(and(eq(blocks.id, id), eq(blocks.blockerId, userId)));
 
@@ -99,10 +107,11 @@ export async function decidePerson(id: number, suspend: boolean) {
 		d.insert(suspensions).values({ personKey: row.reportedKey, name: row.name ?? 'Unknown', reason: row.reason, createdAt: now }).onConflictDoNothing(),
 		d.delete(podMembers).where(eq(podMembers.personKey, row.reportedKey)),
 		d.delete(messages).where(eq(messages.personKey, row.reportedKey)),
+		d.delete(chats).where(or(eq(chats.aKey, row.reportedKey), eq(chats.bKey, row.reportedKey))),
 		dropEmptyPods(),
 		d.update(userReports).set({ status: 'approved', ...settled }).where(and(eq(userReports.reportedKey, row.reportedKey), eq(userReports.status, 'pending'))),
 	]);
-	return { ok: `Suspended: ${row.name}. They were removed from all groups and their messages were deleted.` };
+	return { ok: `Suspended: ${row.name}. They were removed from all groups, and their messages and 1:1 chats were deleted.` };
 }
 
 export async function liftSuspension(id: number) {

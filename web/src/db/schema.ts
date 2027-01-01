@@ -209,6 +209,59 @@ export const messages = sqliteTable(
 	(t) => [index('messages_pod').on(t.podId, t.id), index('messages_user').on(t.userId), index('messages_person').on(t.personKey)],
 );
 
+// Waves nobody has answered yet. Tied to both memberships, so they go when either person leaves or the circle is erased.
+export const waves = sqliteTable(
+	'waves',
+	{
+		fromMember: text('from_member')
+			.notNull()
+			.references(() => podMembers.id, { onDelete: 'cascade' }),
+		toMember: text('to_member')
+			.notNull()
+			.references(() => podMembers.id, { onDelete: 'cascade' }),
+		createdAt: integer('created_at').notNull(),
+	},
+	(t) => [primaryKey({ columns: [t.fromMember, t.toMember] }), index('waves_to').on(t.toMember)],
+);
+
+// 1:1 chats, one for each pair of people. aId sorts before bId.
+export const chats = sqliteTable(
+	'chats',
+	{
+		id: text('id').primaryKey(),
+		eventId: text('event_id').notNull(), // where they waved
+		aId: text('a_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		bId: text('b_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		aKey: text('a_key').notNull(),
+		bKey: text('b_key').notNull(),
+		aName: text('a_name').notNull(), // their names in the circle when they waved
+		bName: text('b_name').notNull(),
+		createdAt: integer('created_at').notNull(),
+		lastAt: integer('last_at').notNull(), // last message; the scraper job erases the chat 90 days later
+	},
+	(t) => [uniqueIndex('chats_pair').on(t.aId, t.bId), index('chats_b').on(t.bId), index('chats_last').on(t.lastAt)],
+);
+
+export const chatMessages = sqliteTable(
+	'chat_messages',
+	{
+		id: integer('id').primaryKey({ autoIncrement: true }),
+		chatId: text('chat_id')
+			.notNull()
+			.references(() => chats.id, { onDelete: 'cascade' }),
+		userId: text('user_id')
+			.notNull()
+			.references(() => users.id, { onDelete: 'cascade' }),
+		text: text('text').notNull(),
+		createdAt: integer('created_at').notNull(),
+	},
+	(t) => [index('chat_messages_chat').on(t.chatId, t.id), index('chat_messages_user').on(t.userId)],
+);
+
 // Blocks, reports and suspensions use the person key, so a new account doesn't escape them.
 export const blocks = sqliteTable(
 	'blocks',

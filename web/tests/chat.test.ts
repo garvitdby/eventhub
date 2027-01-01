@@ -31,3 +31,10 @@ test('contact details, abuse, empty and long messages are refused', () => {
 	for (const bad of ['', '  \n ', 'http://x', 'www.foo', 'go to wa.me/91', 'site.com', 'a@b.c', 'insta @zoe', '98765 43210', '+91-98765-43210', '९८७६५४३२१०', '９８７６５４３２１０', '9\u200B876543210', 'fuck off', 'x'.repeat(501), undefined])
 		assert.ok(readMessage(bad).error, String(bad));
 });
+
+test('a 1:1 chat allows contact details, but not links or abuse', () => {
+	for (const ok of ['98765 43210', '+91-98765-43210', 'zoe.k@gmail.com', 'Mail zoe@mail.co.in.', 'insta @zoe'])
+		assert.equal(readMessage(ok, true).error, undefined, ok);
+	for (const bad of ['http://x', 'site.com', 'wa.me/919876543210', 'x@evil.com/phish', 'zoe@gmail.com or site.com', 'https://a@evil.com', 'fuck off', '', 'x'.repeat(501)])
+		assert.ok(readMessage(bad, true).error, bad);
+});

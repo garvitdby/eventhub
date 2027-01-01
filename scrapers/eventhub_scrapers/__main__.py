@@ -49,7 +49,7 @@ def main() -> int:
         print("No events scraped; leaving the database untouched.")
         return 1
 
-    statements = [sql.upsert(r) for r in rows] + [sql.archive_past(now), sql.erase_old_groups(now)]
+    statements = [sql.upsert(r) for r in rows] + [sql.archive_past(now), sql.erase_old_groups(now), sql.erase_old_chats(now)]
     if args.dry_run:
         return 0
     if args.sql_out:
