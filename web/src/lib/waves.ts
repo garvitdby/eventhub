@@ -1,5 +1,5 @@
-import { env } from 'cloudflare:workers';
-import { and, asc, desc, eq, gt, or } from 'drizzle-orm';
+import { env, waitUntil } from 'cloudflare:workers';
+import { and, asc, desc, eq, gt, isNull, lt, or } from 'drizzle-orm';
 import { db, schema } from '../db';
 import { blockedEitherWay, personKey } from './safety';
 import type { User } from './session';
@@ -8,12 +8,12 @@ import { nowSec } from './time';
 const { chatMessages, chats, events, podMembers, waves } = schema;
 const SHOWN = 200;
 
-/** Wave at someone in the same circle. If they already waved, this opens the chat and uses up both waves. The caller checks blocks. */
+/** Wave at someone in the same circle. If they already waved, this opens the chat and uses up both waves. The caller checks blocks. Returns whether it opened one. */
 export async function wave(me: string, them: string) {
 	// One transaction, so two people waving at once still get exactly one chat. Drizzle can't batch raw statements with parameters.
 	const run = (query: string, ...more: (string | number)[]) => env.DB.prepare(query).bind(me, them, ...more);
 	const now = nowSec();
-	await env.DB.batch([
+	const [, opened] = await env.DB.batch([
 		run(
 			`insert into waves (from_member, to_member, created_at)
 			select m.id, t.id, ?3 from pod_members m join pod_members t on t.pod_id = m.pod_id
@@ -38,6 +38,7 @@ export async function wave(me: string, them: string) {
 				where a.id in (?1, ?2) and b.id in (?1, ?2))`,
 		),
 	]);
+	return opened.meta.changes > 0;
 }
 
 export const unwave = (me: string, them: string) => db().delete(waves).where(and(eq(waves.fromMember, me), eq(waves.toMember, them)));
@@ -52,8 +53,8 @@ const mine = (userId: string) => or(eq(chats.aId, userId), eq(chats.bId, userId)
 
 /** A chat as one of its two people sees it. */
 function side(c: typeof chats.$inferSelect, userId: string) {
-	const a = { userId: c.aId, personKey: c.aKey, name: c.aName };
-	const b = { userId: c.bId, personKey: c.bKey, name: c.bName };
+	const a = { side: 'a' as const, userId: c.aId, personKey: c.aKey, name: c.aName, seenAt: c.aSeenAt };
+	const b = { side: 'b' as const, userId: c.bId, personKey: c.bKey, name: c.bName, seenAt: c.bSeenAt };
 	return { id: c.id, eventId: c.eventId, createdAt: c.createdAt, lastAt: c.lastAt, ...(c.aId === userId ? { me: a, them: b } : { me: b, them: a }) };
 }
 export type Chat = ReturnType<typeof side>;
@@ -70,6 +71,13 @@ export async function chatFor(user: User, id: string): Promise<Chat | undefined>
 	const chat = side(row, user.id);
 	return (await blockedEitherWay(user.id, chat.me.personKey)).has(chat.them.personKey) ? undefined : chat;
 }
+
+/** Remember that the user has this chat open. Written at most once a minute, though the page checks every 10 seconds. */
+export const seenChat = ({ id, me }: Chat) => {
+	const now = nowSec();
+	const [at, set] = me.side === 'a' ? [chats.aSeenAt, { aSeenAt: now }] : [chats.bSeenAt, { bSeenAt: now }];
+	waitUntil(db().update(chats).set(set).where(and(eq(chats.id, id), or(isNull(at), lt(at, now - 60)))));
+};
 
 /** Latest messages after an id, oldest first. */
 export async function linesIn(chat: Chat, after = 0) {
@@ -110,7 +118,7 @@ export async function directData(userId: string) {
 	return {
 		chats: rows.map(({ chat, title }) => {
 			const c = side(chat, userId);
-			return { eventId: c.eventId, title, yourName: c.me.name, with: c.them.name, createdAt: c.createdAt, messages: lines.filter((l) => l.chatId === c.id).map(({ text, createdAt }) => ({ text, createdAt })) };
+			return { eventId: c.eventId, title, yourName: c.me.name, with: c.them.name, createdAt: c.createdAt, lastOpenedAt: c.me.seenAt, messages: lines.filter((l) => l.chatId === c.id).map(({ text, createdAt }) => ({ text, createdAt })) };
 		}),
 		waves: sent,
 	};

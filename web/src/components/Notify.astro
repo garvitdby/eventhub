@@ -37,8 +37,8 @@ const on = key ? await pushOn(await sessionHash(Astro.cookies)) : false;
 					: blocked
 						? "Notifications are blocked for this site. Allow them in your browser's settings, then reload this page."
 						: on
-							? "This device tells you when someone joins your circles, a chat opens or there's a message. It stops if you log out."
-							: "Hear when someone joins your circles, a chat opens or there's a message. We never show names or messages on your lock screen.");
+							? "This device tells you when someone joins your circles, a chat opens or there's a message, in circles and private chats. It stops if you log out."
+							: "Hear when someone joins your circles, a chat opens or there's a message, in circles and private chats. We never show names or messages on your lock screen.");
 		}
 
 		const post = async (fields: Record<string, string>) => {

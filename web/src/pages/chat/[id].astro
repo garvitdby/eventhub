@@ -1,14 +1,16 @@
 ---
 import ChatLog from '../../components/ChatLog.astro';
+import Notify from '../../components/Notify.astro';
 import Safety from '../../components/Safety.astro';
 import Base from '../../layouts/Base.astro';
 import { readMessage, TEXT_MAX } from '../../lib/chat';
 import { chatLimit, textField } from '../../lib/guard';
 import { anyEvent } from '../../lib/moderation';
+import { alertChat } from '../../lib/push';
 import { block, PERSON_REASONS, report } from '../../lib/safety';
 import { eventPath } from '../../lib/site';
 import { alertAdmin } from '../../lib/telegram';
-import { chatFor, endChat, linesIn, sendLine, theirLine } from '../../lib/waves';
+import { chatFor, endChat, linesIn, seenChat, sendLine, theirLine } from '../../lib/waves';
 
 const id = Astro.params.id ?? '';
 const here = `/chat/${id}`;
@@ -35,6 +37,7 @@ if (Astro.request.method === 'POST') {
 		const { text, error } = readMessage(form.get('text'), true);
 		if (!error && (await chatLimit('send', user.id))) {
 			await sendLine(chat, text);
+			alertChat(chat);
 			return Astro.redirect(`${here}#write`, 303);
 		}
 		draft = text;
@@ -57,6 +60,7 @@ if (Astro.request.method === 'POST') {
 		Astro.response.status = 429;
 	} else return new Response('Bad request', { status: 400 });
 }
+seenChat(chat);
 const [list, ev] = await Promise.all([linesIn(chat), anyEvent(chat.eventId)]);
 const done = Astro.url.searchParams.get('done') === 'report' && 'Thanks. A moderator will look at your report.';
 ---
@@ -83,6 +87,7 @@ const done = Astro.url.searchParams.get('done') === 'report' && 'Thanks. A moder
 			</form>
 		</section>
 		<div class="room-foot">
+			<Notify />
 			<section class="account-section">
 				<h2>Stay safe</h2>
 				<p>We don't check who people are. Share your number only if you're comfortable, meet in a public place, and don't send anyone money. In an emergency in India, call 112.</p>

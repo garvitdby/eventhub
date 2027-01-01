@@ -242,6 +242,10 @@ export const chats = sqliteTable(
 		bName: text('b_name').notNull(),
 		createdAt: integer('created_at').notNull(),
 		lastAt: integer('last_at').notNull(), // last message; the scraper job erases the chat 90 days later
+		aSeenAt: integer('a_seen_at'), // last had the chat open, to the minute
+		bSeenAt: integer('b_seen_at'),
+		aAlertAt: integer('a_alert_at'), // last told about the chat
+		bAlertAt: integer('b_alert_at'),
 	},
 	(t) => [uniqueIndex('chats_pair').on(t.aId, t.bId), index('chats_b').on(t.bId), index('chats_last').on(t.lastAt)],
 );

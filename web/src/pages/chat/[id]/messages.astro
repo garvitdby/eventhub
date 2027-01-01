@@ -1,7 +1,7 @@
 ---
 // New messages as an HTML fragment, for the chat page to add while it is open.
 import Messages from '../../../components/Messages.astro';
-import { chatFor, linesIn } from '../../../lib/waves';
+import { chatFor, linesIn, seenChat } from '../../../lib/waves';
 
 export const partial = true;
 
@@ -11,6 +11,7 @@ const user = Astro.locals.user;
 if (!user || !Number.isSafeInteger(after) || after < 0) return new Response(null, { status: 404 });
 const chat = await chatFor(user, id);
 if (!chat) return new Response(null, { status: 404 });
+seenChat(chat);
 const list = await linesIn(chat, after);
 ---
 

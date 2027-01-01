@@ -11,7 +11,7 @@ import { joinGroup, leaveGroup, myGroup } from '../../lib/groups';
 import { chatLimit, textField, underLimit } from '../../lib/guard';
 import { cleanName } from '../../lib/match';
 import { hasMessages, messageIn, messagesIn, send } from '../../lib/messages';
-import { alertCircle, seen } from '../../lib/push';
+import { alertChat, alertCircle, seen } from '../../lib/push';
 import { getProfile } from '../../lib/profile';
 import { getRsvp } from '../../lib/rsvp';
 import { block, PERSON_REASONS, report } from '../../lib/safety';
@@ -71,9 +71,14 @@ if (Astro.request.method === 'POST') {
 	} else if (action === 'wave' || action === 'unwave') {
 		const person = group?.others.find((m) => m.id === form.get('member'));
 		if (!group || !person) return Astro.redirect(here, 303);
-		await (action === 'wave' ? wave : unwave)(group.memberId, person.id);
-		const opened = action === 'wave' && (await chatsOf(user)).find((c) => c.them.personKey === person.personKey);
-		return Astro.redirect(opened ? `/chat/${opened.id}` : here, 303);
+		if (action === 'unwave') {
+			await unwave(group.memberId, person.id);
+			return Astro.redirect(here, 303);
+		}
+		const opened = await wave(group.memberId, person.id);
+		const chat = (await chatsOf(user)).find((c) => c.them.personKey === person.personKey);
+		if (opened && chat) alertChat(chat);
+		return Astro.redirect(chat ? `/chat/${chat.id}` : here, 303);
 	} else if (action === 'block' || action === 'report') {
 		// A message can be reported after its sender has left the group.
 		const about = Number(form.get('message'));

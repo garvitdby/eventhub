@@ -5,9 +5,10 @@ import { CHAT_MIN, OPENS_BEFORE } from './chat';
 import { blockedEitherWay, personKey } from './safety';
 import type { User } from './session';
 import { DAY, nowSec } from './time';
+import type { Chat } from './waves';
 import { authorization, isPushService, publicKey } from './webpush';
 
-const { events, podMembers, pushSubscriptions: subs, sessions } = schema;
+const { chats, events, podMembers, pushSubscriptions: subs, sessions } = schema;
 const MAX_DEVICES = 3;
 const LOOKING = 90; // seconds since the circle was last open on their screen
 const RUN_DEVICES = 15; // for each timer run, to stay within the free plan's 10 ms of CPU
@@ -67,12 +68,29 @@ const KINDS = {
 
 /** What a device shows after a push: the newest alert, and any from the same two minutes. Never add names or message text: this can show on a locked screen. */
 export async function latestAlerts(userId: string) {
-	const rows = await db()
-		.select({ id: events.id, body: events.title, join: podMembers.joinAlertAt, chat: podMembers.chatAlertAt, message: podMembers.messageAlertAt })
-		.from(podMembers)
-		.innerJoin(events, eq(events.id, podMembers.eventId))
-		.where(and(eq(podMembers.userId, userId), ne(events.status, 'hidden')));
-	const all = rows.flatMap((r) => (['join', 'chat', 'message'] as const).map((kind) => ({ at: r[kind] ?? 0, title: TITLES[kind], body: r.body, path: `/group/${r.id}`, tag: `${kind}-${r.id}` })));
+	const d = db();
+	const [circles, direct] = await Promise.all([
+		d
+			.select({ id: events.id, body: events.title, join: podMembers.joinAlertAt, chat: podMembers.chatAlertAt, message: podMembers.messageAlertAt })
+			.from(podMembers)
+			.innerJoin(events, eq(events.id, podMembers.eventId))
+			.where(and(eq(podMembers.userId, userId), ne(events.status, 'hidden'))),
+		d
+			.select({ chat: chats, body: events.title })
+			.from(chats)
+			.leftJoin(events, and(eq(events.id, chats.eventId), ne(events.status, 'hidden')))
+			.where(or(eq(chats.aId, userId), eq(chats.bId, userId))),
+	]);
+	const all = [
+		...circles.flatMap((r) => (['join', 'chat', 'message'] as const).map((kind) => ({ at: r[kind] ?? 0, title: TITLES[kind], body: r.body, path: `/group/${r.id}`, tag: `${kind}-${r.id}` }))),
+		...direct.map(({ chat: c, body }) => ({
+			at: (c.aId === userId ? c.aAlertAt : c.bAlertAt) ?? 0,
+			title: c.lastAt > c.createdAt ? 'New message in your private chat' : 'You both waved. Your chat is open',
+			body: body ?? undefined,
+			path: `/chat/${c.id}`,
+			tag: `direct-${c.id}`,
+		})),
+	];
 	const newest = Math.max(0, ...all.map((a) => a.at));
 	return all.filter((a) => a.at && a.at > newest - 120).map(({ at, ...alert }) => alert);
 }
@@ -143,6 +161,30 @@ async function deliver(kind: keyof typeof KINDS, from: User, eventId: string) {
 /** Tell the rest of the circle. Runs after the response and never fails the request. */
 export const alertCircle = (kind: keyof typeof KINDS, from: User, eventId: string) => {
 	if (env.VAPID_KEY) waitUntil(deliver(kind, from, eventId).catch((e) => console.error(`push: ${kind} alert failed`, e)));
+};
+
+async function deliverDirect({ id, them }: Chat) {
+	const d = db();
+	const now = nowSec();
+	const [seenAt, alertAt, set] = them.side === 'a' ? [chats.aSeenAt, chats.aAlertAt, { aAlertAt: now }] : [chats.bSeenAt, chats.bAlertAt, { bAlertAt: now }];
+	const devices = await d
+		.select({ endpoint: subs.endpoint })
+		.from(subs)
+		.innerJoin(sessions, eq(sessions.tokenHash, subs.tokenHash))
+		.where(and(eq(subs.userId, them.userId), gt(sessions.expiresAt, now)));
+	if (!devices.length) return;
+	// One alert until they open the chat, marked and chosen in one statement as in deliver().
+	const marked = await d
+		.update(chats)
+		.set(set)
+		.where(and(eq(chats.id, id), or(isNull(seenAt), lt(seenAt, now - LOOKING)), or(isNull(alertAt), lte(alertAt, seenAt))))
+		.returning({ id: chats.id });
+	if (marked.length) await send(devices.map((r) => r.endpoint), now);
+}
+
+/** Tell the other person that a 1:1 chat opened or has a new message. Runs after the response and never fails the request. */
+export const alertChat = (chat: Chat) => {
+	if (env.VAPID_KEY) waitUntil(deliverDirect(chat).catch((e) => console.error('push: 1:1 chat alert failed', e)));
 };
 
 /**
