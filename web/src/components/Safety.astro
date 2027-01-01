@@ -16,7 +16,7 @@ const { id, name, action } = Astro.props;
 		<input type="hidden" name="member" value={id} />
 		<button class="button" name="action" value="block">Block {name}</button>
 	</form>
-	<p class="fine">You won't see each other, or be put in a circle together again. Any chat between you closes.</p>
+	<p class="fine">You won't see each other, or be put in a circle together again. Any chat between you closes, but {name} can still read and report it for 7 days.</p>
 	<form method="post" action={action} class="form group-report">
 		<input type="hidden" name="member" value={id} />
 		<div class="field">

@@ -10,6 +10,7 @@ import { alertChat } from '../../lib/push';
 import { block, PERSON_REASONS, report } from '../../lib/safety';
 import { eventPath } from '../../lib/site';
 import { alertAdmin } from '../../lib/telegram';
+import { clock, longDate } from '../../lib/time';
 import { chatFor, endChat, linesIn, seenChat, sendLine, theirLine } from '../../lib/waves';
 
 const id = Astro.params.id ?? '';
@@ -17,15 +18,16 @@ const here = `/chat/${id}`;
 const user = Astro.locals.user;
 if (!user) return Astro.redirect(`/login?next=${encodeURIComponent(here)}`, 303);
 const chat = await chatFor(user, id);
-if (!chat) return Astro.redirect('/account?chat=gone', 303); // ended, blocked or never theirs: all look the same
+if (!chat) return Astro.redirect('/account?chat=gone', 303); // ended by them, blocked by them, closed a week ago or never theirs: all look the same
 
-const { me, them } = chat;
+const { me, them, reportUntil } = chat;
 let problem: string | undefined;
 let chatProblem: string | undefined;
 let draft = '';
 if (Astro.request.method === 'POST') {
 	const form = await Astro.request.formData();
 	const action = form.get('action');
+	if (reportUntil && (action === 'end' || action === 'send')) return Astro.redirect(here, 303);
 	if (action === 'end') {
 		if (form.get('confirm') === 'on') {
 			await endChat(chat);
@@ -60,7 +62,7 @@ if (Astro.request.method === 'POST') {
 		Astro.response.status = 429;
 	} else return new Response('Bad request', { status: 400 });
 }
-seenChat(chat);
+if (!reportUntil) seenChat(chat);
 const [list, ev] = await Promise.all([linesIn(chat), anyEvent(chat.eventId)]);
 const done = Astro.url.searchParams.get('done') === 'report' && 'Thanks. A moderator will look at your report.';
 ---
@@ -72,11 +74,12 @@ const done = Astro.url.searchParams.get('done') === 'report' && 'Thanks. A moder
 	</div>
 	{problem && <p class="notice error" role="alert">{problem}</p>}
 	{!problem && done && <p class="notice" role="status">{done}</p>}
+	{reportUntil && <p class="notice">This chat is closed. You can read and report it until {longDate(reportUntil)}, {clock(reportUntil)}.</p>}
 	<div class="room direct">
 		<section class="account-section chat" id="chat">
 			<h2>Messages</h2>
-			<ChatLog list={list} userId={user.id} action={here} others={[them]} poll={`${here}/messages`} />
-			<form method="post" action={`${here}#write`} class="form" id="write">
+			<ChatLog list={list} userId={user.id} action={here} others={[them]} poll={reportUntil ? undefined : `${here}/messages`} />
+			{!reportUntil && <form method="post" action={`${here}#write`} class="form" id="write">
 				{chatProblem && <p class="notice error" role="alert" id="text-error">{chatProblem}</p>}
 				<div class="field">
 					<label for="text">Message</label>
@@ -84,23 +87,23 @@ const done = Astro.url.searchParams.get('done') === 'report' && 'Thanks. A moder
 				</div>
 				<button class="button primary" name="action" value="send">Send</button>
 				<p class="fine" id="chat-hint">Only the two of you can read this. You appear as {me.name}. You can share a phone number, email or handle, but not links. New messages appear every few seconds.</p>
-			</form>
+			</form>}
 		</section>
 		<div class="room-foot">
-			<Notify />
+			{!reportUntil && <Notify />}
 			<section class="account-section">
 				<h2>Stay safe</h2>
 				<p>We don't check who people are. Share your number only if you're comfortable, meet in a public place, and don't send anyone money. In an emergency in India, call 112.</p>
 				<Safety id={chat.id} name={them.name} action={here} />
 			</section>
-			<section class="account-section">
+			{!reportUntil && <section class="account-section">
 				<h2>End this chat</h2>
-				<p>A chat is erased 90 days after its last message. You can end it sooner. If something was wrong, report it first, because we can't see the messages afterwards.</p>
+				<p>A chat is erased 90 days after its last message. You can end it sooner. It then closes for both of you, and {them.name} can read and report it for 7 more days before it is erased. If something was wrong, report it first, because you can't open the chat afterwards.</p>
 				<form method="post" action={here} class="form">
-					<label class="check"><input type="checkbox" name="confirm" required /><span>Erase this chat for both of us. This can't be undone.</span></label>
+					<label class="check"><input type="checkbox" name="confirm" required /><span>End this chat for both of us. This can't be undone.</span></label>
 					<button class="button" name="action" value="end">End chat</button>
 				</form>
-			</section>
+			</section>}
 		</div>
 	</div>
 </Base>

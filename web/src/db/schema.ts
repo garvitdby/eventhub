@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import { sqliteTable, text, integer, real, index, primaryKey, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import type { Answers } from '../lib/quiz';
 
@@ -224,7 +225,7 @@ export const waves = sqliteTable(
 	(t) => [primaryKey({ columns: [t.fromMember, t.toMember] }), index('waves_to').on(t.toMember)],
 );
 
-// 1:1 chats, one for each pair of people. aId sorts before bId.
+// 1:1 chats, one open chat for each pair of people. aId sorts before bId.
 export const chats = sqliteTable(
 	'chats',
 	{
@@ -246,8 +247,10 @@ export const chats = sqliteTable(
 		bSeenAt: integer('b_seen_at'),
 		aAlertAt: integer('a_alert_at'), // last told about the chat
 		bAlertAt: integer('b_alert_at'),
+		endedAt: integer('ended_at'), // the other person can still report it for a week, then the scraper job erases it
+		endedBy: text('ended_by', { enum: ['a', 'b'] }),
 	},
-	(t) => [uniqueIndex('chats_pair').on(t.aId, t.bId), index('chats_b').on(t.bId), index('chats_last').on(t.lastAt)],
+	(t) => [uniqueIndex('chats_pair').on(t.aId, t.bId).where(sql`ended_at is null`), index('chats_b').on(t.bId), index('chats_last').on(t.lastAt)],
 );
 
 export const chatMessages = sqliteTable(

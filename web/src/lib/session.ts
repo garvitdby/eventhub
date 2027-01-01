@@ -88,7 +88,7 @@ export async function exportUser(user: User) {
 		groups: groups.map((g) => ({ ...g, joinedAt: iso(g.joinedAt), lastOpenedAt: g.lastOpenedAt && iso(g.lastOpenedAt) })),
 		notifications: devices.map((n) => ({ ...n, createdAt: iso(n.createdAt) })),
 		messages: messages.map((m) => ({ ...m, createdAt: iso(m.createdAt) })),
-		chats: direct.chats.map((c) => ({ ...c, createdAt: iso(c.createdAt), lastOpenedAt: c.lastOpenedAt && iso(c.lastOpenedAt), messages: c.messages.map((m) => ({ ...m, createdAt: iso(m.createdAt) })) })),
+		chats: direct.chats.map((c) => ({ ...c, createdAt: iso(c.createdAt), lastOpenedAt: c.lastOpenedAt && iso(c.lastOpenedAt), endedAt: c.endedAt && iso(c.endedAt), messages: c.messages.map((m) => ({ ...m, createdAt: iso(m.createdAt) })) })),
 		waves: direct.waves.map((w) => ({ ...w, createdAt: iso(w.createdAt) })),
 		blocked: blocked.map((b) => ({ name: b.name, createdAt: iso(b.createdAt) })),
 		reportsMade: reports.map((r) => ({ ...r, createdAt: iso(r.createdAt) })),

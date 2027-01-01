@@ -38,9 +38,9 @@ const past = mine.filter((m) => isOver(m.event, now));
 const coming = mine.filter((m) => !past.includes(m)).reverse();
 const answers = profile && toAnswers(profile);
 const chatDone = {
-	ended: 'The chat is erased for both of you.',
+	ended: 'You ended the chat. The other person can still read and report it for 7 days, then it is erased.',
 	gone: 'That chat is no longer available.',
-	blocked: "Blocked. You won't see each other in circles, and your chat is closed.",
+	blocked: "Blocked. You won't see each other in circles, and your chat is closed. They can still read and report it for 7 days.",
 	reported: 'Thanks. A moderator will look at your report. You blocked them, and your chat is closed.',
 }[Astro.url.searchParams.get('chat') ?? ''];
 const done = chatDone ?? { saved: 'Your profile is saved.', cleared: 'Your answers are erased.', 'taken-down': 'Your event is taken down.' }[Astro.url.searchParams.get('profile') ?? Astro.url.searchParams.get('event') ?? ''];
@@ -90,7 +90,7 @@ const done = chatDone ?? { saved: 'Your profile is saved.', cleared: 'Your answe
 				<h2>Your chats</h2>
 				<ul class="claims">
 					{chats.map((c) => (
-						<li><a href={`/chat/${c.id}`}>{c.them.name}</a><span class="fine">Last active {longDate(c.lastAt)}. You appear as {c.me.name}.</span></li>
+						<li><a href={`/chat/${c.id}`}>{c.them.name}</a><span class="fine">{c.reportUntil ? `Closed. You can read and report it until ${longDate(c.reportUntil)}.` : `Last active ${longDate(c.lastAt)}. You appear as ${c.me.name}.`}</span></li>
 					))}
 				</ul>
 			</section>

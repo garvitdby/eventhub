@@ -76,7 +76,7 @@ if (Astro.request.method === 'POST') {
 			return Astro.redirect(here, 303);
 		}
 		const opened = await wave(group.memberId, person.id);
-		const chat = (await chatsOf(user)).find((c) => c.them.personKey === person.personKey);
+		const chat = (await chatsOf(user)).find((c) => !c.reportUntil && c.them.personKey === person.personKey);
 		if (opened && chat) alertChat(chat);
 		return Astro.redirect(chat ? `/chat/${chat.id}` : here, 303);
 	} else if (action === 'block' || action === 'report') {
@@ -98,7 +98,7 @@ if (!group && !problem) return Astro.redirect(back, 303);
 if (group) seen(group.memberId);
 const chat = group && (state === 'open' || state === 'closed') ? await messagesIn(group.podId, group.avoid) : [];
 const waved = group ? await wavesFrom(group.memberId) : new Set<string>();
-const chatWith = new Map(group ? (await chatsOf(user)).map((c) => [c.them.personKey, c.id]) : []);
+const chatWith = new Map(group ? (await chatsOf(user)).filter((c) => !c.reportUntil).map((c) => [c.them.personKey, c.id]) : []);
 const done = { block: "Blocked. You won't see each other in circles.", report: 'Thanks. A moderator will look at your report.' }[Astro.url.searchParams.get('done') ?? ''];
 ---
 

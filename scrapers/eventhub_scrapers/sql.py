@@ -33,8 +33,8 @@ def erase_old_groups(now: int) -> str:
 
 
 def erase_old_chats(now: int) -> str:
-    # 1:1 chats, 90 days after their last message. The messages go too (ON DELETE CASCADE).
-    return f"DELETE FROM chats WHERE last_at < {now - 90 * 86400};"
+    # 1:1 chats, 90 days after their last message or 7 days after someone ended them. The messages go too (ON DELETE CASCADE).
+    return f"DELETE FROM chats WHERE last_at < {now - 90 * 86400} OR ended_at < {now - 7 * 86400};"
 
 
 def archive_past(now: int) -> str:

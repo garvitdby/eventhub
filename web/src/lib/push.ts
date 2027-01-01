@@ -79,7 +79,7 @@ export async function latestAlerts(userId: string) {
 			.select({ chat: chats, body: events.title })
 			.from(chats)
 			.leftJoin(events, and(eq(events.id, chats.eventId), ne(events.status, 'hidden')))
-			.where(or(eq(chats.aId, userId), eq(chats.bId, userId))),
+			.where(and(or(eq(chats.aId, userId), eq(chats.bId, userId)), isNull(chats.endedAt))),
 	]);
 	const all = [
 		...circles.flatMap((r) => (['join', 'chat', 'message'] as const).map((kind) => ({ at: r[kind] ?? 0, title: TITLES[kind], body: r.body, path: `/group/${r.id}`, tag: `${kind}-${r.id}` }))),
@@ -177,7 +177,7 @@ async function deliverDirect({ id, them }: Chat) {
 	const marked = await d
 		.update(chats)
 		.set(set)
-		.where(and(eq(chats.id, id), or(isNull(seenAt), lt(seenAt, now - LOOKING)), or(isNull(alertAt), lte(alertAt, seenAt))))
+		.where(and(eq(chats.id, id), isNull(chats.endedAt), or(isNull(seenAt), lt(seenAt, now - LOOKING)), or(isNull(alertAt), lte(alertAt, seenAt))))
 		.returning({ id: chats.id });
 	if (marked.length) await send(devices.map((r) => r.endpoint), now);
 }

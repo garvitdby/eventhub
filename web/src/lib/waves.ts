@@ -1,12 +1,13 @@
 import { env, waitUntil } from 'cloudflare:workers';
 import { and, asc, desc, eq, gt, isNull, lt, or } from 'drizzle-orm';
 import { db, schema } from '../db';
-import { blockedEitherWay, personKey } from './safety';
+import { personKey } from './safety';
 import type { User } from './session';
-import { nowSec } from './time';
+import { DAY, nowSec } from './time';
 
-const { chatMessages, chats, events, podMembers, waves } = schema;
+const { blocks, chatMessages, chats, events, podMembers, waves } = schema;
 const SHOWN = 200;
+const REPORTABLE = 7 * DAY; // how long someone can still read and report a chat the other person closed
 
 /** Wave at someone in the same circle. If they already waved, this opens the chat and uses up both waves. The caller checks blocks. Returns whether it opened one. */
 export async function wave(me: string, them: string) {
@@ -35,7 +36,7 @@ export async function wave(me: string, them: string) {
 		run(
 			`delete from waves where from_member in (?1, ?2) and to_member in (?1, ?2)
 			and exists (select 1 from chats c join pod_members a on a.user_id = c.a_id join pod_members b on b.user_id = c.b_id
-				where a.id in (?1, ?2) and b.id in (?1, ?2))`,
+				where a.id in (?1, ?2) and b.id in (?1, ?2) and c.ended_at is null)`,
 		),
 	]);
 	return opened.meta.changes > 0;
@@ -57,20 +58,29 @@ function side(c: typeof chats.$inferSelect, userId: string) {
 	const b = { side: 'b' as const, userId: c.bId, personKey: c.bKey, name: c.bName, seenAt: c.bSeenAt };
 	return { id: c.id, eventId: c.eventId, createdAt: c.createdAt, lastAt: c.lastAt, ...(c.aId === userId ? { me: a, them: b } : { me: b, them: a }) };
 }
-export type Chat = ReturnType<typeof side>;
+/** reportUntil is set once the other person ended the chat or blocked this one: it can be read and reported until then, not written in. Never say which of the two it was. */
+export type Chat = ReturnType<typeof side> & { reportUntil?: number };
 
-/** The user's chats, latest first. A block by either person hides the chat from both. */
-export async function chatsOf(user: User): Promise<Chat[]> {
-	const [rows, avoid] = await Promise.all([db().select().from(chats).where(mine(user.id)).orderBy(desc(chats.lastAt)), personKey(user).then((k) => blockedEitherWay(user.id, k))]);
-	return rows.map((c) => side(c, user.id)).filter((c) => !avoid.has(c.them.personKey));
+/** The user's chats, latest first. Leaves out those they ended themselves or with someone they blocked, and those the other person closed over a week ago. */
+export async function chatsOf(user: User, id?: string): Promise<Chat[]> {
+	const d = db();
+	const key = await personKey(user);
+	const [rows, blocked] = await Promise.all([
+		d.select().from(chats).where(and(mine(user.id), id === undefined ? undefined : eq(chats.id, id))).orderBy(desc(chats.lastAt)),
+		d.select().from(blocks).where(or(eq(blocks.blockerId, user.id), eq(blocks.blockedKey, key))),
+	]);
+	const now = nowSec();
+	return rows.flatMap((row) => {
+		const chat = side(row, user.id);
+		if (row.endedBy === chat.me.side || blocked.some((b) => b.blockerId === user.id && b.blockedKey === chat.them.personKey)) return [];
+		const closed = [row.endedAt, blocked.find((b) => b.blockerId === chat.them.userId)?.createdAt].filter((t) => t != null);
+		if (!closed.length) return [chat];
+		const reportUntil = Math.min(...closed) + REPORTABLE;
+		return reportUntil > now ? [{ ...chat, reportUntil }] : [];
+	});
 }
 
-export async function chatFor(user: User, id: string): Promise<Chat | undefined> {
-	const [row] = await db().select().from(chats).where(and(eq(chats.id, id), mine(user.id))).limit(1);
-	if (!row) return undefined;
-	const chat = side(row, user.id);
-	return (await blockedEitherWay(user.id, chat.me.personKey)).has(chat.them.personKey) ? undefined : chat;
-}
+export const chatFor = async (user: User, id: string): Promise<Chat | undefined> => (await chatsOf(user, id))[0];
 
 /** Remember that the user has this chat open. Written at most once a minute, though the page checks every 10 seconds. */
 export const seenChat = ({ id, me }: Chat) => {
@@ -104,8 +114,8 @@ export async function sendLine(chat: Chat, text: string) {
 	]);
 }
 
-/** Erases the chat for both people. */
-export const endChat = (chat: Chat) => db().delete(chats).where(eq(chats.id, chat.id));
+/** Ends the chat for both people. The other one can still report it for a week. */
+export const endChat = ({ id, me }: Chat) => db().update(chats).set({ endedAt: nowSec(), endedBy: me.side }).where(and(eq(chats.id, id), isNull(chats.endedAt)));
 
 /** Chats, the user's own messages and their unanswered waves, for the data download. */
 export async function directData(userId: string) {
@@ -118,7 +128,7 @@ export async function directData(userId: string) {
 	return {
 		chats: rows.map(({ chat, title }) => {
 			const c = side(chat, userId);
-			return { eventId: c.eventId, title, yourName: c.me.name, with: c.them.name, createdAt: c.createdAt, lastOpenedAt: c.me.seenAt, messages: lines.filter((l) => l.chatId === c.id).map(({ text, createdAt }) => ({ text, createdAt })) };
+			return { eventId: c.eventId, title, yourName: c.me.name, with: c.them.name, createdAt: c.createdAt, lastOpenedAt: c.me.seenAt, endedAt: chat.endedBy === c.me.side ? chat.endedAt : undefined, messages: lines.filter((l) => l.chatId === c.id).map(({ text, createdAt }) => ({ text, createdAt })) };
 		}),
 		waves: sent,
 	};

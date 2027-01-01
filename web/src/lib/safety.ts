@@ -31,7 +31,7 @@ export interface Target {
 	name: string;
 }
 
-/** Blocking hides their chat from both people and takes back any wave between them. */
+/** Blocking closes their chat (see chatsOf) and takes back any wave between them. */
 export const block = (userId: string, t: Target) => {
 	const d = db();
 	const me = d.select({ id: podMembers.id }).from(podMembers).where(eq(podMembers.userId, userId));

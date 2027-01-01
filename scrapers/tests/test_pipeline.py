@@ -206,7 +206,7 @@ def test_groups_and_messages_are_erased_30_days_after_the_event():
     assert db.execute(count).fetchone() == (0,)
 
 
-def test_chats_are_erased_90_days_after_the_last_message():
+def test_chats_are_erased_90_days_after_the_last_message_or_7_after_ending():
     db = _schema_db()
     db.execute("PRAGMA foreign_keys = ON")
     for u in ("u", "v"):
@@ -218,4 +218,11 @@ def test_chats_are_erased_90_days_after_the_last_message():
     db.executescript(sql.erase_old_chats(1000 + 90 * 86400))
     assert db.execute(count).fetchone() == (2,)
     db.executescript(sql.erase_old_chats(1000 + 90 * 86400 + 1))
+    assert db.execute(count).fetchone() == (0,)
+    db.execute("INSERT INTO chats (id, event_id, a_id, b_id, a_key, b_key, a_name, b_name, created_at, last_at, ended_at, ended_by) VALUES ('d', 'e', 'u', 'v', 'k', 'l', 'U', 'V', 1, 1000, 2000, 'a')")
+    db.execute("INSERT INTO chat_messages (chat_id, user_id, text, created_at) VALUES ('d', 'u', 'hi', 1000)")
+    db.commit()
+    db.executescript(sql.erase_old_chats(2000 + 7 * 86400))
+    assert db.execute(count).fetchone() == (2,)
+    db.executescript(sql.erase_old_chats(2000 + 7 * 86400 + 1))
     assert db.execute(count).fetchone() == (0,)

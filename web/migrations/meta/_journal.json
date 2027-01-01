@@ -85,6 +85,13 @@
       "when": 1798785948453,
       "tag": "0011_chat_alerts",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1798794563315,
+      "tag": "0012_chat_closing",
+      "breakpoints": true
     }
   ]
 }
